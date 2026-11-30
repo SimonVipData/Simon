@@ -10,7 +10,7 @@ var PMLang = (function () {
     var LANGS = window.PM_LANGS && window.PM_LANGS.length ? window.PM_LANGS : ['tc', 'sc'];
     var lang = cookie();
     if (LANGS.indexOf(lang) < 0) lang = LANGS[0];
-    var LNAME = {tc: '\u7e41\u9ad4', sc: '\u7b80\u4f53', en: 'EN'};
+    var LNAME = {tc: '\u7e41\u9ad4', sc: '\u7b80\u4f53', en: 'EN', pt: 'PT'};
     function conv(s) {
         if (!s || !re.test(s)) return s;
         if (!map) { map = {}; for (var i = 0; i < T.length; i++) map[T.charAt(i)] = S.charAt(i); }
@@ -193,17 +193,207 @@ var PMLang = (function () {
         '電話': 'Phone',
         '公司名稱': 'Company',
         '未讀即時消息': 'Unread chats',
-        '個人文件夾': 'Personal folder'
+        '個人文件夾': 'Personal folder',
+        '所花時間': 'Time Spent',
+        '項目': 'Project',
+        '按用戶設置': 'Per-user Settings',
+        '跟隨默認': 'Follow Default',
+        '保存該用戶設置': 'Save User Settings',
+        '全部跟隨默認': 'All Follow Default',
+        '請選擇用戶': 'Select a user'
+    };
+    /* 葡文：在英文譯文基礎上再查表 */
+    var PT = {
+        "Macau Engineering Management": "Gestão de Engenharia de Macau",
+        "Engineering Document Collaboration & Approval Platform": "Plataforma de Colaboração e Aprovação de Documentos de Engenharia",
+        "Account": "Conta",
+        "Password": "Palavra-passe",
+        "Captcha": "Código de verificação",
+        "Login": "Entrar",
+        "Enter account": "Introduza a conta",
+        "Enter password": "Introduza a palavra-passe",
+        "Enter captcha": "Introduza o código",
+        "Click to refresh": "Clique para atualizar",
+        "No account yet?": "Ainda não tem conta?",
+        "Register now": "Registar agora",
+        "Home": "Início",
+        "Navigation": "Navegação",
+        "Quick Menu": "Menu rápido",
+        "Current User": "Utilizador atual",
+        "Project Documents": "Documentos de obra",
+        "Personal Office": "Escritório pessoal",
+        "Engineering Practice": "Prática de engenharia",
+        "Internal Approval": "Aprovação interna",
+        "Cloud Drive": "Disco na nuvem",
+        "Engineering Forum": "Fórum de engenharia",
+        "Engineering Aids": "Apoio à engenharia",
+        "Weather Forecast": "Previsão do tempo",
+        "Split Screen": "Ecrã dividido",
+        "System Admin": "Administração do sistema",
+        "Personal Center": "Centro pessoal",
+        "Projects": "Obras",
+        "My Documents": "Os meus documentos",
+        "Pending Approvals": "Aprovações pendentes",
+        "Processed Approvals": "Aprovações tratadas",
+        "All Documents": "Todos os documentos",
+        "Reminders": "Lembretes",
+        "Instant Chat": "Conversa instantânea",
+        "Internal Mail": "Correio interno",
+        "Voting": "Votações",
+        "Notepad": "Bloco de notas",
+        "To-dos": "Tarefas",
+        "Work List": "Lista de trabalhos",
+        "Project Calendar": "Calendário de obras",
+        "Customers": "Clientes",
+        "Materials": "Materiais",
+        "Subcontractors": "Subempreiteiros",
+        "Labor": "Mão de obra",
+        "Inquiry Approval": "Aprovação de consultas",
+        "Expense Approval": "Aprovação de despesas",
+        "Matter Approval": "Aprovação de assuntos",
+        "Personal Files": "Ficheiros pessoais",
+        "Shared Files": "Ficheiros partilhados",
+        "Company Files": "Ficheiros da empresa",
+        "Control Panel": "Painel de controlo",
+        "Roles": "Funções",
+        "Positions": "Cargos",
+        "Users": "Utilizadores",
+        "Flow Templates": "Modelos de fluxo",
+        "Registration": "Registo",
+        "Credits": "Créditos",
+        "Notices": "Avisos",
+        "Forum Boards": "Secções do fórum",
+        "Attachments": "Anexos",
+        "Database": "Base de dados",
+        "Profile": "Perfil",
+        "Change Password": "Alterar palavra-passe",
+        "Login Log": "Registo de entradas",
+        "Lock Screen": "Bloquear ecrã",
+        "Lock screen": "Bloquear ecrã",
+        "Log Out": "Sair",
+        "System Locked": "Sistema bloqueado",
+        "Unlock": "Desbloquear",
+        "Show password": "Mostrar palavra-passe",
+        "min": "min",
+        "Add": "Adicionar",
+        "Edit": "Editar",
+        "Delete": "Eliminar",
+        "View": "Ver",
+        "Refresh": "Atualizar",
+        "Search": "Pesquisar",
+        "Clear": "Limpar",
+        "Save": "Guardar",
+        "Save Settings": "Guardar definições",
+        "Cancel": "Cancelar",
+        "Close": "Fechar",
+        "OK": "OK",
+        "Notice": "Aviso",
+        "Upload": "Carregar",
+        "Download": "Descarregar",
+        "Replace": "Substituir",
+        "Print": "Imprimir",
+        "Export XLS": "Exportar XLS",
+        "Download Attachments": "Descarregar anexos",
+        "New Document": "Novo documento",
+        "Submit": "Submeter",
+        "Approve": "Aprovar",
+        "Pass": "Aprovar",
+        "Return": "Devolver",
+        "Revise": "Rever",
+        "Edit Cover": "Editar capa",
+        "Print Cover": "Imprimir capa",
+        "Follow Up & Close": "Acompanhar e fechar",
+        "Enable All": "Ativar tudo",
+        "On": "Ligado",
+        "All": "Todos",
+        "All statuses": "Todos os estados",
+        "All records": "Todos os registos",
+        "Created by me": "Criados por mim",
+        "I can follow up": "Posso acompanhar",
+        "Keyword": "Palavra-chave",
+        "Status": "Estado",
+        "Scope": "Âmbito",
+        "Created": "Criado em",
+        "Finished": "Concluído em",
+        "Submitted": "Submetido em",
+        "Closed At": "Fechado em",
+        "Updated": "Atualizado em",
+        "Latest version only": "Só a versão mais recente",
+        "Draft": "Rascunho",
+        "In Approval": "Em aprovação",
+        "Approved": "Aprovado",
+        "Rejected": "Rejeitado",
+        "Open": "Aberto",
+        "Closed": "Fechado",
+        "Doc No.": "N.º do documento",
+        "Ver.": "Ver.",
+        "Version Note": "Nota da versão",
+        "Approval Type": "Tipo de aprovação",
+        "Discipline": "Especialidade",
+        "Title": "Título",
+        "Project": "Obra",
+        "Submitter": "Submetido por",
+        "Current Role": "Função atual",
+        "Attachment": "Anexo",
+        "Files": "Ficheiros",
+        "Reply Attachments": "Anexos de resposta",
+        "Creator": "Criador",
+        "Category": "Categoria",
+        "Description": "Descrição",
+        "Description Files": "Anexos da descrição",
+        "Followers": "Responsáveis pelo acompanhamento",
+        "Closing Note": "Nota de fecho",
+        "Closing Files": "Anexos de fecho",
+        "Closed By": "Fechado por",
+        "All users": "Todos os utilizadores",
+        "Work Details": "Detalhes do trabalho",
+        "Name": "Nome",
+        "Role": "Função",
+        "Position": "Cargo",
+        "Type": "Tipo",
+        "Administrator": "Administrador",
+        "Super Admin": "Superadministrador",
+        "User": "Utilizador",
+        "System Switches": "Opções do sistema",
+        "User Permissions": "Permissões de utilizador",
+        "User Menus": "Menus de utilizador",
+        "System Language": "Idioma do sistema",
+        "Traditional Chinese": "Chinês tradicional",
+        "Simplified Chinese": "Chinês simplificado",
+        "Project Code": "Código da obra",
+        "Project Name": "Nome da obra",
+        "Chinese Name": "Nome em chinês",
+        "English Name": "Nome em inglês",
+        "New Project": "Nova obra",
+        "Remarks": "Observações",
+        "Notes": "Notas",
+        "Content": "Conteúdo",
+        "Date": "Data",
+        "Actions": "Ações",
+        "Username": "Nome de utilizador",
+        "Email": "Email",
+        "Phone": "Telefone",
+        "Company": "Empresa",
+        "Unread chats": "Conversas não lidas",
+        "Personal folder": "Pasta pessoal",
+        "Time Spent": "Tempo gasto",
+        "Per-user Settings": "Definições por utilizador",
+        "Follow Default": "Seguir predefinição",
+        "Save User Settings": "Guardar definições do utilizador",
+        "All Follow Default": "Tudo segue a predefinição",
+        "Select a user": "Selecione um utilizador",
+        "Portuguese": "Português",
+        "English": "Inglês"
     };
     var enMap = null;
     var EN_RE = [
-        [/^[顯显]示(\d+)到(\d+)[,，]共(\d+)[條条]?[記记][錄录]$/, 'Showing $1 to $2 of $3 records'],
-        [/^共(\d+)[頁页]$/, 'of $1'],
-        [/^第$/, 'Page'],
-        [/^(\d+)\s*分鐘$/, '$1 min'],
-        [/^共\s*(\d+)\s*[條条]$/, '$1 records']
+        [/^[顯显]示(\d+)到(\d+)[,，]共(\d+)[條条]?[記记][錄录]$/, 'Showing $1 to $2 of $3 records', 'A mostrar $1 a $2 de $3 registos'],
+        [/^共(\d+)[頁页]$/, 'of $1', 'de $1'],
+        [/^第$/, 'Page', 'Página'],
+        [/^(\d+)\s*分鐘$/, '$1 min', '$1 min'],
+        [/^共\s*(\d+)\s*[條条]$/, '$1 records', '$1 registos']
     ];
-    function en(s) {
+    function en(s, pt) {
         if (!s || !re.test(s)) return s;
         if (!enMap) {
             enMap = {};
@@ -211,11 +401,14 @@ var PMLang = (function () {
         }
         var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), body = m[2], tail = '';
         if (/[：:]$/.test(body)) { body = body.slice(0, -1); tail = ': '; }
-        if (enMap.hasOwnProperty(body)) return m[1] + enMap[body] + tail + m[3];
-        for (var i = 0; i < EN_RE.length; i++) if (EN_RE[i][0].test(body)) return m[1] + body.replace(EN_RE[i][0], EN_RE[i][1]) + tail + m[3];
+        if (enMap.hasOwnProperty(body)) {
+            var e = enMap[body];
+            return m[1] + (pt && PT.hasOwnProperty(e) ? PT[e] : e) + tail + m[3];
+        }
+        for (var i = 0; i < EN_RE.length; i++) if (EN_RE[i][0].test(body)) return m[1] + body.replace(EN_RE[i][0], EN_RE[i][pt ? 2 : 1]) + tail + m[3];
         return s;
     }
-    function tr(s) { return lang === 'sc' ? conv(s) : (lang === 'en' ? en(s) : s); }
+    function tr(s) { return lang === 'sc' ? conv(s) : (lang === 'en' || lang === 'pt' ? en(s, lang === 'pt') : s); }
     var ATTRS = ['title', 'placeholder', 'alt'];
     function walk(node) {
         if (node.nodeType === 3) {
@@ -247,7 +440,7 @@ var PMLang = (function () {
             }
             btn.innerHTML = html.join(' | ');
         }
-        if (document.documentElement && lang === 'en') document.documentElement.lang = 'en';
+        if (document.documentElement && (lang === 'en' || lang === 'pt')) document.documentElement.lang = lang;
         if (lang === 'tc') return;
         document.title = tr(document.title);
         walk(document.body);

@@ -95,6 +95,8 @@ if ($act === 'list') {
         $r['is_owner'] = (int)$r['user_id'] === $uid;
         $r['can_close'] = wl_can_close($r, $uid);
         $r['can_delete'] = $r['is_owner'] || is_admin();
+        // 所花時間（秒）= 閉合時間 - 創建時間
+        $r['spent'] = $r['closed_at'] ? max(0, strtotime($r['closed_at']) - strtotime($r['created_at'])) : null;
     }
     unset($r);
     json_out(array('total' => (int)db_val("SELECT COUNT(*) FROM pm_worklist w WHERE $w", $args), 'rows' => $rows));

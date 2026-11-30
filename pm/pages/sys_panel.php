@@ -55,6 +55,25 @@ $menuNames = panel_menu_defs();
             <a class="easyui-linkbutton pm-panel-all" icon="icon-redo" plain="true" data-v="1">全部開啟</a></td></tr>
     </table>
 </form>
+<form class="pm-box" id="<?php echo $uid; ?>_um" onsubmit="return false;">
+    <h4>按用戶設置 <span class="pm-note" style="font-weight:normal;margin-left:10px;">可為每個普通用戶單獨開啟或關閉每個菜單項，優先於上面的全局設置；「跟隨默認」即按全局設置。</span></h4>
+    <table class="pm-detail" style="max-width:960px;">
+        <tr><th>用戶</th><td><select name="user_id" style="width:300px;"><option value="">請選擇用戶</option></select>
+            <span class="pm-note pm-um-info" style="margin-left:10px;"></span></td></tr>
+        <?php foreach ($menuGroups as $g => $pages): ?>
+        <tr><th><?php echo h($g); ?></th><td>
+            <?php foreach ($pages as $pg): $k = 'menu_' . $pg; ?>
+            <span style="display:inline-block;min-width:300px;margin:2px 0;"><b style="display:inline-block;width:70px;font-weight:normal;"><?php echo h($menuNames[$pg]); ?></b>
+                <label class="pm-radio"><input type="radio" name="<?php echo $k; ?>" value=""/>跟隨默認<span class="pm-um-def" data-k="<?php echo $pg; ?>"></span></label>
+                <label class="pm-radio"><input type="radio" name="<?php echo $k; ?>" value="1"/>開啟</label>
+                <label class="pm-radio"><input type="radio" name="<?php echo $k; ?>" value="0"/>關閉</label></span>
+            <?php endforeach; ?>
+        </td></tr>
+        <?php endforeach; ?>
+        <tr><th></th><td><a class="easyui-linkbutton pm-um-save" icon="icon-ok">保存該用戶設置</a>
+            <a class="easyui-linkbutton pm-um-all" icon="icon-redo" plain="true">全部跟隨默認</a></td></tr>
+    </table>
+</form>
 </div>
 <div title="系統語言" style="overflow:auto;">
 <form class="pm-box pm-panel-form" onsubmit="return false;">
@@ -63,7 +82,7 @@ $menuNames = panel_menu_defs();
         <?php foreach (panel_lang_defs() as $lk => $lt): ?>
         <tr><th><?php echo h($lt); ?></th><td><?php echo $radio('lang_' . $lk); ?></td></tr>
         <?php endforeach; ?>
-        <tr><th></th><td><div class="pm-note" style="margin:0 0 6px 0;">開啟的語言會顯示在登錄頁和系統右上角供用戶切換，至少須開啟一種；英文目前翻譯菜單、按鈕和常用欄目，內容數據保持原文。</div>
+        <tr><th></th><td><div class="pm-note" style="margin:0 0 6px 0;">開啟的語言會顯示在登錄頁和系統右上角供用戶切換，至少須開啟一種；英文、葡文目前翻譯菜單、按鈕和常用欄目，內容數據保持原文。</div>
             <a class="easyui-linkbutton pm-panel-save" icon="icon-ok">保存設置</a></td></tr>
     </table>
 </form>
@@ -143,7 +162,44 @@ $(function(){
         else if (a === 'del') PM.confirm('確定刪除「' + r.code + ' ' + r.name + '」嗎？', function(){ PM.post('api/dict.php?act=delete&kind=' + k, {id: r.id}, function(){ PM.reload(dg); }); });
         else PM.post('api/dict.php?act=move&kind=' + k, {id: r.id, dir: a}, function(){ $(dg).datagrid('reload'); });
     });
-    $(U + '_tabs').on('click', '.pm-panel-save', function(){ PM.post('api/panel.php?act=save', $(this).closest('form').serialize()); });
+    var um = $(U + '_um'), umSel = um.find('select[name=user_id]');
+    function umUsers(keep) {
+        PM.post('api/panel.php?act=umenu_users', {}, function(res){
+            umSel.find('option:gt(0)').remove();
+            $.each(res.rows, function(i, u){
+                var t = (u.real_name ? u.real_name + '（' + u.username + '）' : u.username) + (u.role_name ? ' - ' + u.role_name : '')
+                    + (u.status == 1 ? '' : ' [停用]') + (u.custom ? ' ★ 已單獨設置 ' + u.custom + ' 項' : '');
+                $('<option/>').val(u.id).text(t).appendTo(umSel);
+            });
+            umSel.val(keep || '');
+        });
+    }
+    function umLoad() {
+        var id = umSel.val();
+        um.find('input[type=radio]').prop('checked', false).prop('disabled', !id);
+        um.find('.pm-um-def').text(''); um.find('.pm-um-info').text('');
+        if (!id) return;
+        PM.post('api/panel.php?act=umenu_get', {user_id: id}, function(res){
+            var n = 0;
+            $.each(res.global, function(k, v){
+                um.find('.pm-um-def[data-k=' + k + ']').text('（' + (v ? '開' : '關') + '）');
+                var o = res.own.hasOwnProperty(k) ? String(res.own[k]) : '';
+                if (o !== '') n++;
+                um.find('input[name=menu_' + k + '][value="' + o + '"]').prop('checked', true);
+            });
+            um.find('.pm-um-info').text(n ? '已單獨設置 ' + n + ' 項' : '全部跟隨默認');
+        });
+    }
+    umSel.change(umLoad);
+    um.find('input[type=radio]').prop('disabled', true);
+    umUsers();
+    um.on('click', '.pm-um-all', function(){ if (umSel.val()) um.find('input[type=radio][value=""]').prop('checked', true); });
+    um.on('click', '.pm-um-save', function(){
+        var id = umSel.val();
+        if (!id) return PM.alert('請先選擇用戶');
+        PM.post('api/panel.php?act=umenu_save', um.serialize(), function(){ umUsers(id); umLoad(); });
+    });
+    $(U + '_tabs').on('click', '.pm-panel-save', function(){ PM.post('api/panel.php?act=save', $(this).closest('form').serialize(), function(){ if (umSel.val()) umLoad(); }); });
     $(U + '_tabs').on('click', '.pm-panel-all', function(){ $(this).closest('form').find('input[type=radio][value=1]').prop('checked', true); });
 });
 </script>

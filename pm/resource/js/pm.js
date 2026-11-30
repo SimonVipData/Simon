@@ -12,6 +12,10 @@ var PM = {
             if ($.messager) { $.messager.defaults.ok = 'OK'; $.messager.defaults.cancel = 'Cancel'; }
             if ($.fn.pagination) $.extend($.fn.pagination.defaults, {beforePageText: 'Page', afterPageText: 'of {pages}', displayMsg: 'Showing {from} to {to} of {total} records'});
             if ($.fn.datagrid) $.fn.datagrid.defaults.loadMsg = 'Processing, please wait...';
+        } else if (window.PMLang && PMLang.lang === 'pt') {
+            if ($.messager) { $.messager.defaults.ok = 'OK'; $.messager.defaults.cancel = 'Cancelar'; }
+            if ($.fn.pagination) $.extend($.fn.pagination.defaults, {beforePageText: 'Página', afterPageText: 'de {pages}', displayMsg: 'A mostrar {from} a {to} de {total} registos'});
+            if ($.fn.datagrid) $.fn.datagrid.defaults.loadMsg = 'A processar, aguarde...';
         } else if (!window.PMLang || PMLang.lang !== 'sc') {
             if ($.messager) { $.messager.defaults.ok = '確定'; $.messager.defaults.cancel = '取消'; }
             if ($.fn.pagination) $.extend($.fn.pagination.defaults, {beforePageText: '第', afterPageText: '共{pages}頁', displayMsg: '顯示{from}到{to}，共{total}條記錄'});

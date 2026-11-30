@@ -40,6 +40,41 @@ if ($act === 'header_delete') {
     files_delete('cover_header', param_int('project_id'));
     ok('頁眉圖片已刪除');
 }
+/** 按用戶設置菜單：僅限普通用戶 */
+function umenu_user($id) {
+    $u = db_row("SELECT u.id FROM pm_users u LEFT JOIN pm_roles r ON r.id = u.role_id WHERE u.id = ? AND COALESCE(r.type, 'user') NOT IN ('admin', 'super')", array((int)$id));
+    if (!$u) fail('請選擇普通用戶');
+    return (int)$u['id'];
+}
+if ($act === 'umenu_users') {
+    $cnt = array();
+    foreach (db_rows('SELECT user_id, COUNT(*) AS n FROM pm_user_menu GROUP BY user_id') as $r) $cnt[(int)$r['user_id']] = (int)$r['n'];
+    $rows = array();
+    foreach (db_rows("SELECT u.id, u.username, u.real_name, u.status, r.name AS role_name FROM pm_users u LEFT JOIN pm_roles r ON r.id = u.role_id
+                      WHERE COALESCE(r.type, 'user') NOT IN ('admin', 'super') ORDER BY u.id") as $u) {
+        $u['custom'] = isset($cnt[(int)$u['id']]) ? $cnt[(int)$u['id']] : 0;
+        $rows[] = $u;
+    }
+    json_out(array('ok' => true, 'rows' => $rows));
+}
+if ($act === 'umenu_get') {
+    $id = umenu_user(param_int('user_id'));
+    $g = array();
+    foreach (panel_menu_defs() as $k => $t) $g[$k] = panel_get('menu_' . $k);
+    json_out(array('ok' => true, 'own' => (object)user_menu_get($id), 'global' => $g));
+}
+if ($act === 'umenu_save') {
+    $id = umenu_user(param_int('user_id'));
+    db_tx(function () use ($id) {
+        foreach (panel_menu_defs() as $k => $t) {
+            $v = param('menu_' . $k, null);
+            if ($v === null) continue;
+            if ($v === '1' || $v === '0') db_q('REPLACE INTO pm_user_menu (user_id, page, `on`) VALUES (?, ?, ?)', array($id, $k, (int)$v));
+            else db_q('DELETE FROM pm_user_menu WHERE user_id = ? AND page = ?', array($id, $k));
+        }
+    });
+    ok('保存成功');
+}
 if ($act === 'save') {
     $vals = array();
     foreach (panel_defs() as $k => $d) {

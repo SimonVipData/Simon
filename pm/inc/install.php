@@ -160,11 +160,13 @@ function pm_schema() {
         "CREATE TABLE IF NOT EXISTS `pm_wx_cfg` (`user_id` INT UNSIGNED NOT NULL, `cfg` TEXT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`user_id`)) $t",
         // 分屏工作台設置：user_id = 0 為管理員設定的默認設置
         "CREATE TABLE IF NOT EXISTS `pm_split_cfg` (`user_id` INT UNSIGNED NOT NULL, `cfg` TEXT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`user_id`)) $t",
+        // 按用戶設置的菜單開關（覆蓋控制面板的全局設置）：on = 1 開啟、0 關閉
+        "CREATE TABLE IF NOT EXISTS `pm_user_menu` (`user_id` INT UNSIGNED NOT NULL, `page` VARCHAR(30) NOT NULL, `on` TINYINT NOT NULL DEFAULT 1, PRIMARY KEY (`user_id`, `page`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_meta` (`k` VARCHAR(50) NOT NULL, `v` VARCHAR(255) NOT NULL DEFAULT '', PRIMARY KEY (`k`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '11');
+define('PM_SCHEMA_VER', '12');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {

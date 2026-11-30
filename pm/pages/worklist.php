@@ -42,6 +42,7 @@ $(function(){
             {field: 'close_desc', title: '閉合描述', width: 200, formatter: brief},
             {field: 'files_close', title: '閉合附件', width: 150, formatter: PM.fileLinks},
             {field: 'closed_at', title: '閉合時間', width: 140, align: 'center', formatter: function(v){ return v ? PM.esc(v) : '<span style="color:#d93025">未閉合</span>'; }},
+            {field: 'spent', title: '所花時間', width: 110, align: 'center', formatter: spent},
             {field: 'closer_name', title: '閉合人', width: 80, align: 'center', formatter: function(v, row){ return row.close_user_id > 0 ? PM.esc(v || '') : ''; }}
         ]],
         onDblClickRow: function(i, row){ view(row); }
@@ -98,6 +99,17 @@ $(function(){
             ],
             onOk: function(){ PM.reload(dg); }});
     }
+    // 所花時間：秒數格式化為「2天3小時15分」
+    function spent(v) {
+        if (v === null || v === undefined || v === '') return '';
+        var m = Math.floor(v / 60), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), out = [];
+        m = m % 60;
+        var L = window.PMLang && (PMLang.lang === 'en' || PMLang.lang === 'pt') ? ['d ', 'h ', (PMLang.lang === 'pt' ? 'min' : 'm')] : ['天', '小時', '分'];
+        if (d) out.push(d + L[0]);
+        if (d || h) out.push(h + L[1]);
+        out.push(m + L[2]);
+        return out.join('').replace(/\s+$/, '');
+    }
     function view(row) {
         PM.detail('工作詳情', [
             {name: 'creator_name', label: '創建人'},
@@ -107,6 +119,7 @@ $(function(){
             {name: 'follower_names', label: '跟進人員'}, {name: 'close_desc', label: '閉合描述'},
             {name: 'close', label: '閉合附件', type: 'files', files: row.files_close},
             {name: 'closed_at', label: '閉合時間', html: function(r){ return r.closed_at ? PM.esc(r.closed_at) : '未閉合'; }},
+            {name: 'spent', label: '所花時間', html: function(r){ return spent(r.spent); }},
             {name: 'closer_name', label: '閉合人', html: function(r){ return r.close_user_id > 0 ? PM.esc(r.closer_name || '') : ''; }}
         ], row);
     }

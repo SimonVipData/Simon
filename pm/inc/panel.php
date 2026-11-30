@@ -16,7 +16,7 @@ function panel_menu_defs() {
 
 /** 系統語言：代碼 => 名稱 */
 function panel_lang_defs() {
-    return array('tc' => '繁體中文', 'sc' => '簡體中文', 'en' => 'English');
+    return array('tc' => '繁體中文', 'sc' => '簡體中文', 'en' => 'English', 'pt' => 'Português');
 }
 
 /** 開關定義：鍵 => array(名稱, 默認值) */
@@ -25,7 +25,7 @@ function panel_defs() {
         'cal_own_only' => array('工程日曆默認只顯示自己創建的事件', 1),
         'doc_user_del' => array('普通用戶刪除報審記錄', 0),
     );
-    foreach (panel_lang_defs() as $k => $t) $defs['lang_' . $k] = array($t, $k === 'en' ? 0 : 1);
+    foreach (panel_lang_defs() as $k => $t) $defs['lang_' . $k] = array($t, in_array($k, array('en', 'pt'), true) ? 0 : 1);
     foreach (panel_menu_defs() as $k => $t) $defs['menu_' . $k] = array($t, 1);
     return $defs;
 }
@@ -52,11 +52,21 @@ function doc_can_delete() {
     return is_admin() || panel_get('doc_user_del') === 1;
 }
 
-/** 菜單項是否對當前用戶開放（管理員不受限） */
+/** 用戶單獨設置的菜單開關：頁面名 => 1 / 0（未設置的項目跟隨全局開關） */
+function user_menu_get($uid) {
+    $out = array();
+    foreach (db_rows('SELECT page, `on` FROM pm_user_menu WHERE user_id = ?', array((int)$uid)) as $r) $out[$r['page']] = (int)$r['on'];
+    return $out;
+}
+
+/** 菜單項是否對當前用戶開放：用戶單獨設置優先，否則按全局開關（管理員不受限） */
 function menu_on($page) {
+    static $own = null;
     if (is_admin()) return true;
     $defs = panel_menu_defs();
-    return !isset($defs[$page]) || panel_get('menu_' . $page) === 1;
+    if (!isset($defs[$page])) return true;
+    if ($own === null) $own = user_menu_get(current_user()['id']);
+    return isset($own[$page]) ? $own[$page] === 1 : panel_get('menu_' . $page) === 1;
 }
 
 /** 頁面所屬的菜單項（詳情頁、子頁面歸屬到對應菜單） */
