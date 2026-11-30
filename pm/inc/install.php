@@ -158,11 +158,13 @@ function pm_schema() {
         "CREATE TABLE IF NOT EXISTS `pm_worklist` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `category` VARCHAR(50) NOT NULL DEFAULT '', `content` TEXT NULL, `followers` VARCHAR(500) NOT NULL DEFAULT '', `close_desc` TEXT NULL, `close_user_id` INT UNSIGNED NOT NULL DEFAULT 0, `closed_at` DATETIME NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_wl_user` (`user_id`)) $t",
         // 天氣預測分屏牆設置：user_id = 0 為管理員設定的默認設置
         "CREATE TABLE IF NOT EXISTS `pm_wx_cfg` (`user_id` INT UNSIGNED NOT NULL, `cfg` TEXT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`user_id`)) $t",
+        // 分屏工作台設置：user_id = 0 為管理員設定的默認設置
+        "CREATE TABLE IF NOT EXISTS `pm_split_cfg` (`user_id` INT UNSIGNED NOT NULL, `cfg` TEXT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`user_id`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_meta` (`k` VARCHAR(50) NOT NULL, `v` VARCHAR(255) NOT NULL DEFAULT '', PRIMARY KEY (`k`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '10');
+define('PM_SCHEMA_VER', '11');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {

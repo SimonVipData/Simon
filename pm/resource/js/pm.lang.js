@@ -44,6 +44,7 @@ var PMLang = (function () {
         '工程論壇': 'Engineering Forum',
         '工程輔助': 'Engineering Aids',
         '天氣預測': 'Weather Forecast',
+        '分屏': 'Split Screen',
         '系統管理': 'System Admin',
         '個人中心': 'Personal Center',
         '工程信息': 'Projects',

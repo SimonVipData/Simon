@@ -204,14 +204,15 @@ var PMWeather = (function () {
         };
     }
 
-    function Wall(U, data) {
+    function Wall(U, data, solo) {
         var w = this;
         w.$root = $(U + '_wall');
         w.$grid = $(U + '_grid');
         w.def = norm(data.def);
-        w.cfg = norm(data.mine || data.def);
+        w.cfg = solo ? data.mine : norm(data.mine || data.def);
         w.panes = [];
         w.save = function () {
+            if (solo) return;
             $.ajax({url: 'api/weather.php', type: 'POST', dataType: 'json', global: false, data: {act: 'save', cfg: JSON.stringify(w.cfg)}});
         };
         w.render = function () {
@@ -309,7 +310,13 @@ var PMWeather = (function () {
 
     return {
         presets: P, cams: CAMS, defaults: DEF,
-        init: function (U) {
+        init: function (U, solo) {
+            if (solo) {
+                var c = norm(null);
+                c.layout = 1;
+                c.panes[0] = $.extend(c.panes[0], {p: P[solo] ? solo : 'smg_radar'});
+                return new Wall(U, {mine: c}, true);
+            }
             $.getJSON('api/weather.php', {act: 'get'}, function (d) {
                 if (!d || !d.ok) return PM.alert(d && d.msg ? d.msg : '讀取設置失敗');
                 new Wall(U, d);
