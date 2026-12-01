@@ -253,3 +253,4 @@ function user_options($excludeId = 0) {
 }
 require_once __DIR__ . '/proj.php';
 require_once __DIR__ . '/panel.php';
+require_once __DIR__ . '/cover.php';

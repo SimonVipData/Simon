@@ -196,7 +196,7 @@ $(function(){
     });
 
     // ---- 拖拉上傳：拖到文件夾行或目錄樹節點 = 上傳到該文件夾；拖到列表其他位置 = 上傳到當前文件夾 ----
-    var MAX_SIZE = <?php echo (int)UPLOAD_MAX_SIZE; ?>, $mark = null;
+    var MAX_MB = <?php echo upload_limit_mb(); ?>, MAX_SIZE = MAX_MB * 1048576, $mark = null;
     function hasFiles(e){
         var dt = e.originalEvent.dataTransfer;
         return !!dt && Array.prototype.indexOf.call(dt.types || [], 'Files') >= 0;
@@ -231,7 +231,7 @@ $(function(){
             }
             var f = files[i++], fd = new FormData();
             $('.messager-p-msg').text('正在上傳 ' + i + ' / ' + files.length + '：' + f.name);
-            if (f.size > MAX_SIZE) { errs.push(f.name + '：文件不能超過 50MB'); return next(); }
+            if (MAX_MB && f.size > MAX_SIZE) { errs.push(f.name + '：文件不能超過 ' + MAX_MB + 'MB'); return next(); }
             fd.append('parent_id', target.id);
             fd.append('f_file[]', f, f.name);
             $.ajax({url: url + '&act=upload', type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json'}).done(function(res){

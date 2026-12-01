@@ -9,7 +9,7 @@ $radio = function ($k, $on = '開啟', $off = '關閉') {
 $menuGroups = array(
     '工程文件' => array('project', 'doc_mine', 'doc_todo', 'doc_done', 'doc_all'),
     '個人辦公' => array('office_remind', 'office_chat', 'office_mail', 'office_vote'),
-    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor'),
+    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor', 'ledger', 'bq'),
     '內部審批' => array('appr_inquiry', 'appr_expense', 'appr_matter'),
     '網盤資料' => array('disk_personal', 'disk_share', 'disk_company'),
     '工程輔助' => array('weather', 'split'),
@@ -87,6 +87,27 @@ $menuNames = panel_menu_defs();
     </table>
 </form>
 </div>
+<div title="附件限制">
+    <div id="<?php echo $uid; ?>_up_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
+        <span style="margin:0 6px 0 4px;">默認上傳附件大小：</span><input type="text" class="pm-up-def" style="width:70px;" value="<?php echo upload_default_mb(); ?>"/> MB
+        <a class="easyui-linkbutton" icon="icon-ok" plain="true" data-u="def">保存默認</a>
+        <a class="easyui-linkbutton" icon="icon-edit" plain="true" data-u="set">設置所選用戶</a>
+        <a class="easyui-linkbutton" icon="icon-undo" plain="true" data-u="reset">所選用戶跟隨默認</a>
+        <a class="easyui-linkbutton" icon="icon-reload" plain="true" data-u="reload">刷新</a>
+    </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">每個附件的最大大小，0 MB 為無限制（仍受服務器上傳上限 <?php echo h(ini_get('upload_max_filesize')); ?> 限制）；可按住 Ctrl 多選用戶</span></div></div>
+    <table id="<?php echo $uid; ?>_up_dg" toolbar="#<?php echo $uid; ?>_up_tb"></table>
+</div>
+<div title="自定義封面">
+    <div id="<?php echo $uid; ?>_ct_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
+        <a class="easyui-linkbutton" icon="icon-add" plain="true" data-ct="add">新增模板</a>
+        <a class="easyui-linkbutton" icon="icon-edit" plain="true" data-ct="edit">修改模板</a>
+        <a class="easyui-linkbutton" icon="icon-remove" plain="true" data-ct="del">刪除</a>
+        <a class="easyui-linkbutton" icon="icon-print" plain="true" data-ct="print">預覽 / 打印 A4</a>
+        <a class="easyui-linkbutton" icon="icon-undo" plain="true" data-ct="reset">恢復默認</a>
+        <a class="easyui-linkbutton" icon="icon-reload" plain="true" data-ct="reload">刷新</a>
+    </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">按審批類型代碼對應文件；該類型文件的「編輯封面」與「打印封面」使用此模板。工程、編號、致/由、事由、內容、簽署、審批意見與結論為固定欄位</span></div></div>
+    <table id="<?php echo $uid; ?>_ct_dg" toolbar="#<?php echo $uid; ?>_ct_tb"></table>
+</div>
 <div title="項目文件頁眉">
     <div id="<?php echo $uid; ?>_hd_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
         <a class="easyui-linkbutton" icon="icon-add" plain="true" data-h="up">上傳 / 更換頁眉圖片</a>
@@ -117,6 +138,95 @@ $(function(){
         if (k === 'type') cols.push({field: 'name_en', title: '英文名稱（封面標題）', width: 220});
         cols.push({field: 'remark', title: '說明', width: 220}, {field: 'doc_count', title: '已用文件數', width: 80, align: 'center'});
         PM.grid(U + '_' + k + '_dg', {url: 'api/dict.php?act=list&kind=' + k, pagination: false, columns: [cols]});
+    });
+    var up = U + '_up_dg', mbText = function(v){ return v === 0 || v === '0' ? '無限制' : v + ' MB'; };
+    PM.grid(up, {url: 'api/panel.php?act=upload_list', pagination: false, singleSelect: false, columns: [[
+        {field: 'ck', checkbox: true},
+        {field: 'username', title: '用戶名', width: 120},
+        {field: 'real_name', title: '姓名', width: 120},
+        {field: 'role_name', title: '角色', width: 120},
+        {field: 'upload_mb', title: '單獨設置', width: 110, align: 'center', formatter: function(v){ return v === null || v === undefined ? '<span style="color:#999">跟隨默認</span>' : mbText(v); }},
+        {field: 'limit_mb', title: '實際限制', width: 110, align: 'center', formatter: function(v){ return mbText(v); }}
+    ]], onLoadSuccess: function(d){ if (d && d.default_mb !== undefined) $(U + '_up_tb .pm-up-def').val(d.default_mb); }});
+    $(U + '_tabs').on('click', 'a[data-u]', function(){
+        var a = $(this).data('u');
+        if (a === 'reload') return PM.reload(up);
+        if (a === 'def') return PM.post('api/panel.php?act=upload_default', {mb: $.trim($(U + '_up_tb .pm-up-def').val())}, function(){ PM.reload(up); });
+        var rows = $(up).datagrid('getSelections');
+        if (!rows.length) return PM.alert('請先勾選用戶');
+        var ids = $.map(rows, function(r){ return r.id; }).join(',');
+        if (a === 'reset') return PM.post('api/panel.php?act=upload_user', {ids: ids, mb: ''}, function(){ PM.reload(up); });
+        PM.form({title: '設置上傳附件大小（' + rows.length + ' 個用戶）', width: 460, url: 'api/panel.php?act=upload_user', extra: {ids: ids},
+            data: {mb: rows.length === 1 && rows[0].upload_mb !== null ? rows[0].upload_mb : ''},
+            fields: [{name: 'mb', label: '附件大小(MB)', hint: '0 為無限制；留空則跟隨默認'}], onOk: function(){ PM.reload(up); }});
+    });
+    var ct = U + '_ct_dg', CT = {types: {}, field_types: {}};
+    PM.grid(ct, {url: 'api/panel.php?act=tpl_list', pagination: false, columns: [[
+        {field: 'type_code', title: '審批類型代碼', width: 90, align: 'center'},
+        {field: 'type_name', title: '對應審批類型', width: 110, formatter: function(v){ return v ? PM.esc(v) : '<span style="color:#d93025">未建立該類型</span>'; }},
+        {field: 'title_en', title: '英文標題', width: 240},
+        {field: 'title_cn', title: '中文標題', width: 160},
+        {field: 'field_count', title: '專屬欄位數', width: 80, align: 'center'},
+        {field: 'status', title: '狀態', width: 60, align: 'center', formatter: function(v){ return parseInt(v, 10) ? '啟用' : '<span style="color:#999">停用</span>'; }},
+        {field: 'updated_at', title: '更新時間', width: 140, align: 'center'}
+    ]], loadFilter: function(d){ if (d && d.types) { CT.types = d.types; CT.field_types = d.field_types; } return d; },
+        onDblClickRow: function(i, r){ tplEdit(r); }});
+    function fieldEditor(list) {
+        var $box, rows = $.map(list || [], function(f){ return $.extend({}, f); });
+        function draw() {
+            $box.empty();
+            var $t = $('<table class="pm-detail" style="width:100%;"/>').appendTo($box);
+            $t.append('<tr><th style="width:24%">欄位名稱</th><th style="width:15%">類型</th><th>勾選項選項（用 | 分隔）</th><th style="width:7%">整行</th><th style="width:96px">操作</th></tr>');
+            $.each(rows, function(i, f){
+                var $tr = $('<tr/>').appendTo($t);
+                $('<td/>').append($('<input type="text" style="width:95%"/>').val(f.label).on('input', function(){ f.label = this.value; })).appendTo($tr);
+                var $s = $('<select style="width:95%"/>');
+                $.each(CT.field_types, function(k, t){ $('<option/>').val(k).text(t).appendTo($s); });
+                $s.val(f.type || 'text').change(function(){ f.type = this.value; draw(); });
+                $('<td/>').append($s).appendTo($tr);
+                $('<td/>').append(f.type === 'check' ? $('<input type="text" style="width:97%"/>').val((f.options || []).join(' | ')).on('input', function(){
+                    f.options = $.map(this.value.split('|'), function(x){ x = $.trim(x); return x ? x : null; });
+                }) : '<span style="color:#999">—</span>').appendTo($tr);
+                $('<td style="text-align:center"/>').append(f.type === 'check' || f.type === 'textarea' ? '是' : $('<input type="checkbox"/>').prop('checked', !!parseInt(f.wide, 10)).change(function(){ f.wide = this.checked ? 1 : 0; })).appendTo($tr);
+                var $op = $('<td style="white-space:nowrap"/>').appendTo($tr);
+                $('<a href="javascript:;" title="上移">↑</a>').click(function(){ if (i > 0) { rows.splice(i - 1, 0, rows.splice(i, 1)[0]); draw(); } }).appendTo($op);
+                $op.append(' ');
+                $('<a href="javascript:;" title="下移">↓</a>').click(function(){ if (i < rows.length - 1) { rows.splice(i + 1, 0, rows.splice(i, 1)[0]); draw(); } }).appendTo($op);
+                $op.append(' ');
+                $('<a href="javascript:;" style="color:#d93025">刪除</a>').click(function(){ rows.splice(i, 1); draw(); }).appendTo($op);
+            });
+            $('<a href="javascript:;" class="btn btn-small" style="margin-top:6px;">+ 新增欄位</a>').click(function(){ rows.push({label: '', type: 'text', wide: 0, options: []}); draw(); }).appendTo($box);
+        }
+        return {render: function($el){ $box = $el; draw(); }, getValue: function(){ return JSON.stringify(rows); }};
+    }
+    function tplEdit(row) {
+        var fe = fieldEditor(row ? row.fields : [{key: 'category', label: '專業 Category', type: 'check', wide: 1, options: ['土木 Civil', '建築 Architectural', '機電 E&M', '屋宇設備 BS', '一般 General', '其它 Others']}]);
+        var types = $.map(CT.types, function(n, c){ return c + ' ' + n; }).join('、');
+        PM.form({title: (row ? '修改' : '新增') + '封面模板', width: 900, url: 'api/panel.php?act=tpl_save', extra: {id: row ? row.id : 0},
+            data: row ? $.extend({}, row, {status: String(row.status)}) : {status: '1'},
+            fields: [
+                {name: 'type_code', label: '審批類型代碼', required: true, hint: '現有審批類型：' + (types || '無')},
+                {name: 'title_en', label: '英文標題', placeholder: '例如：Method Statement'},
+                {name: 'title_cn', label: '中文標題', placeholder: '例如：施工方案呈交表'},
+                {name: 'fields', label: '專屬欄位', type: 'custom', render: fe.render, getValue: fe.getValue},
+                {name: 'statement', label: '申報聲明', type: 'textarea', rows: 2, hint: '封面未填寫申報聲明時顯示此文字'},
+                {name: 'status', label: '狀態', type: 'select', options: [{value: '1', text: '啟用'}, {value: '0', text: '停用（該類型使用原通用封面）'}]}
+            ],
+            onOk: function(){ PM.reload(ct); }});
+    }
+    $(U + '_tabs').on('click', 'a[data-ct]', function(){
+        var a = $(this).data('ct');
+        if (a === 'reload') return PM.reload(ct);
+        if (a === 'add') return tplEdit(null);
+        var r = PM.selected(ct);
+        if (!r) return;
+        if (a === 'edit') return tplEdit(r);
+        if (a === 'print') return window.open('cover.php?tpl=' + parseInt(r.id, 10));
+        if (a === 'del') return PM.confirm('確定刪除「' + r.type_code + '」封面模板嗎？刪除後該類型文件使用原通用封面，已填寫的封面內容保留。', function(){ PM.post('api/panel.php?act=tpl_delete', {id: r.id}, function(){ PM.reload(ct); }); });
+        if (a === 'reset') {
+            if (!r.has_default) return PM.alert('該模板沒有默認設置');
+            PM.confirm('確定把「' + r.type_code + '」恢復為默認模板嗎？', function(){ PM.post('api/panel.php?act=tpl_reset', {id: r.id}, function(){ PM.reload(ct); }); });
+        }
     });
     var hd = U + '_hd_dg';
     PM.grid(hd, {url: 'api/panel.php?act=header_list', pagination: false, nowrap: false, columns: [[

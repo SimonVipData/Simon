@@ -14,7 +14,7 @@ function doc_store_upload() {
     if (empty($_FILES['file']) || !is_array($_FILES['file']) || is_array($_FILES['file']['error'])) return null;
     $f = $_FILES['file'];
     if ($f['error'] === UPLOAD_ERR_NO_FILE) return null;
-    if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE || $f['size'] > UPLOAD_MAX_SIZE) throw new PmError('附件不能超過 50MB');
+    upload_check($f['error'], $f['size']);
     if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) throw new PmError('附件上傳失敗');
     $name = mb_substr(basename(str_replace('\\', '/', $f['name'])), -200);
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
@@ -279,7 +279,7 @@ if ($act === 'get') {
     $doc = db_row('SELECT id, doc_no, project_id, flow_id, type_code, disc_code, title, content, file_name, status, creator_id, cover FROM pm_docs WHERE id = ?', array(param_int('id')));
     if (!$doc || !can_see_project($doc['project_id'])) fail('文件不存在或您不屬於該工程');
     $doc['cover'] = $doc['cover'] ? json_decode($doc['cover'], true) : null;
-    json_out(array('ok' => true, 'doc' => $doc));
+    json_out(array('ok' => true, 'doc' => $doc, 'cover_tpl' => cover_tpl_for($doc['type_code'])));
 }
 
 if ($act === 'download') {
@@ -392,8 +392,12 @@ if ($act === 'cover_save') {
     if (!$doc) fail('文件不存在');
     if ((int)$doc['creator_id'] !== (int)$me['id']) fail('只能編輯自己創建的文件封面');
     if ((int)$doc['status'] !== DOC_DRAFT) fail('只有擬稿狀態的文件可以編輯封面');
-    $cover = array();
-    foreach (doc_cover_keys() as $k) $cover[$k] = mb_substr(param($k), 0, 2000);
+    $keys = doc_cover_keys();
+    $tpl = cover_tpl_for($doc['type_code']);
+    if ($tpl) $keys = array_unique(array_merge(cover_fixed_keys(), array_column($tpl['fields'], 'key')));
+    $old = $doc['cover'] ? json_decode($doc['cover'], true) : null;
+    $cover = is_array($old) ? $old : array();
+    foreach ($keys as $k) $cover[$k] = mb_substr(param($k), 0, 2000);
     db_update('pm_docs', array('cover' => json_encode($cover, JSON_UNESCAPED_UNICODE), 'updated_at' => now()), $id);
     ok('封面已保存');
 }

@@ -111,10 +111,23 @@ $(function(){
             var cmp = g('compliance', ['與規範相同 Same as specified', '未有規範 Not specified', '等同 Equivalent', '替代 Alternative']);
             var att = g('attach', ['圖紙 Drawings', '文件 Documents', '技術資料 Technical data', '產品目錄 Catalogues', '計算書 Calculations', '樣板 Samples', '其它 Others']);
             var cg = function(name, label, grp){ return {name: name, label: label, type: 'custom', render: grp.render, getValue: grp.getValue}; };
+            var tpl = res.cover_tpl, fields;
+            if (tpl) {
+                var mid = $.map(tpl.fields, function(f){
+                    if (f.type === 'check') return cg(f.key, f.label, g(f.key, f.options));
+                    return {name: f.key, label: f.label, type: f.type === 'textarea' ? 'textarea' : (f.type === 'date' ? 'date' : 'text'), rows: 3};
+                });
+                fields = [{name: 'to', label: '致 To'}, {name: 'from', label: '由 From'}, {name: 'cc', label: '副本 C.C.'},
+                    {name: 'issue_date', label: '發出日期', type: 'date'}, {name: 'subject', label: '事由 Subject', required: true}].concat(mid).concat([
+                    {name: 'contents', label: '內容 Contents', type: 'textarea', rows: 4},
+                    {name: 'statement', label: '申報聲明', type: 'textarea', rows: 2, placeholder: tpl.statement || ''},
+                    {name: 'signer', label: '申報人'}, {name: 'sign_date', label: '申報日期', type: 'date'},
+                    {name: 'remarks', label: '備註', type: 'textarea', rows: 2}]);
+            }
             PM.form({
-                title: '編輯封面：' + r.doc_no, width: 720, data: c,
+                title: '編輯封面：' + r.doc_no + (tpl ? '（' + (tpl.title_cn || tpl.title_en) + '）' : ''), width: 720, data: c,
                 url: 'api/doc.php?act=cover_save', extra: {id: r.id},
-                fields: [
+                fields: fields || [
                     {name: 'to', label: '致 To'}, {name: 'from', label: '由 From'}, {name: 'cc', label: '副本 C.C.'},
                     {name: 'issue_date', label: '發出日期', type: 'date'},
                     {name: 'subject', label: '事由 Subject', required: true},

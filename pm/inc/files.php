@@ -18,7 +18,7 @@ function files_collect($key) {
     $f = $_FILES[$key];
     foreach ($f['error'] as $i => $err) {
         if ($err === UPLOAD_ERR_NO_FILE) continue;
-        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || $f['size'][$i] > UPLOAD_MAX_SIZE) throw new PmError('附件不能超過 50MB');
+        upload_check($err, $f['size'][$i]);
         if ($err !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'][$i])) throw new PmError('附件上傳失敗');
         // 不用 basename()：PHP 7 在 C locale 下會丟掉開頭的中文字符
         $name = str_replace('\\', '/', (string)$f['name'][$i]);

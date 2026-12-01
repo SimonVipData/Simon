@@ -33,6 +33,9 @@ if ($f) {
     } elseif ($m === 'worklist') {
         $wp = db_val('SELECT project_id FROM pm_worklist WHERE id = ?', array($rid));
         $allow = menu_on('worklist') && $wp !== null && ((int)$wp === 0 || can_see_project($wp));
+    } elseif ($m === 'ledger') {
+        $lp = db_val('SELECT project_id FROM pm_ledger WHERE id = ?', array($rid));
+        $allow = menu_on('ledger') && $lp !== null && can_see_project($lp);
     } elseif ($m === 'cover_header') {
         // 項目文件封面頁眉圖片：ref_id 為工程 ID，0 為默認頁眉
         $allow = $rid === 0 || can_see_project($rid);

@@ -7,7 +7,7 @@ function panel_menu_defs() {
         'project' => '工程信息', 'doc_mine' => '我的文件', 'doc_todo' => '待辦審批', 'doc_done' => '已辦審批', 'doc_all' => '全部文件',
         'office_remind' => '消息提醒', 'office_chat' => '即時溝通', 'office_mail' => '內部郵件', 'office_vote' => '投票',
         'note' => '記事本', 'todo' => '待辦事項', 'worklist' => '工作清單', 'work_calendar' => '工程日曆', 'customer' => '客戶管理',
-        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理',
+        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單',
         'appr_inquiry' => '詢價審批', 'appr_expense' => '費用審批', 'appr_matter' => '事項審批',
         'disk_personal' => '個人文件', 'disk_share' => '共享文件', 'disk_company' => '公司文件', 'forum' => '工程論壇',
         'weather' => '天氣預測', 'split' => '分屏',
@@ -50,6 +50,26 @@ function cal_own_only() {
 /** 當前用戶能否刪除報審記錄（普通用戶需控制面板開啟） */
 function doc_can_delete() {
     return is_admin() || panel_get('doc_user_del') === 1;
+}
+
+/** 上傳附件大小限制（MB）：用戶單獨設置優先，否則按控制面板默認；0 = 不限制 */
+function upload_limit_mb($uid = null) {
+    if ($uid === null) { $me = current_user(); $uid = $me ? (int)$me['id'] : 0; }
+    $own = $uid ? db_val('SELECT upload_mb FROM pm_users WHERE id = ?', array((int)$uid)) : null;
+    if ($own !== null && $own !== false) return max(0, (int)$own);
+    return upload_default_mb();
+}
+
+function upload_default_mb() {
+    $v = db_val("SELECT v FROM pm_meta WHERE k = 'upload_mb'");
+    return $v === null || $v === false ? (int)(UPLOAD_MAX_SIZE / 1048576) : max(0, (int)$v);
+}
+
+/** 校驗上傳錯誤碼與大小 */
+function upload_check($err, $size) {
+    if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) throw new PmError('附件超過服務器允許的上傳大小（' . ini_get('upload_max_filesize') . '）');
+    $mb = upload_limit_mb();
+    if ($mb > 0 && $size > $mb * 1048576) throw new PmError('附件不能超過 ' . $mb . 'MB');
 }
 
 /** 用戶單獨設置的菜單開關：頁面名 => 1 / 0（未設置的項目跟隨全局開關） */

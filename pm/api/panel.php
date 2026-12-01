@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../inc/config.php';
 require_once __DIR__ . '/../inc/files.php';
 $act = param('act');
-api_guard(true, !in_array($act, array('header_list'), true));
+api_guard(true, !in_array($act, array('header_list', 'upload_list', 'tpl_list'), true));
 if ($act === 'header_list') {
     $rows = array(array('id' => 0, 'code' => '', 'name' => '默認頁眉（未單獨設置頁眉的項目使用）'));
     foreach (db_rows('SELECT id, code, name FROM pm_projects ORDER BY id') as $p) $rows[] = $p;
@@ -75,6 +75,85 @@ if ($act === 'umenu_save') {
     });
     ok('保存成功');
 }
+if ($act === 'upload_list') {
+    $rows = db_rows("SELECT u.id, u.username, u.real_name, u.status, u.upload_mb, r.name AS role_name FROM pm_users u LEFT JOIN pm_roles r ON r.id = u.role_id ORDER BY u.id");
+    $def = upload_default_mb();
+    foreach ($rows as &$r) {
+        $r['upload_mb'] = $r['upload_mb'] === null ? null : (int)$r['upload_mb'];
+        $r['limit_mb'] = $r['upload_mb'] === null ? $def : $r['upload_mb'];
+    }
+    unset($r);
+    json_out(array('ok' => true, 'default_mb' => $def, 'rows' => $rows));
+}
+
+function upload_mb_param($name) {
+    $v = trim(param($name));
+    if ($v === '') return null;
+    if (!preg_match('/^\d{1,6}$/', $v)) fail('附件大小須為 0 或正整數（MB）');
+    return (int)$v;
+}
+
+if ($act === 'upload_default') {
+    $v = upload_mb_param('mb');
+    if ($v === null) fail('請填寫默認附件大小');
+    db_q("REPLACE INTO pm_meta (k, v) VALUES ('upload_mb', ?)", array((string)$v));
+    ok('保存成功');
+}
+
+if ($act === 'upload_user') {
+    $ids = array_values(array_filter(array_map('intval', explode(',', param('ids')))));
+    if (!$ids) fail('請選擇用戶');
+    $v = upload_mb_param('mb');
+    db_q('UPDATE pm_users SET upload_mb = ? WHERE id IN (' . implode(',', $ids) . ')', array($v));
+    ok('保存成功');
+}
+
+if ($act === 'tpl_list') {
+    $types = array();
+    foreach (db_rows('SELECT code, name FROM pm_doc_types') as $t) $types[$t['code']] = $t['name'];
+    $rows = db_rows('SELECT * FROM pm_cover_tpl ORDER BY sort, id');
+    $defs = cover_tpl_defaults();
+    foreach ($rows as &$r) {
+        $r['fields'] = json_decode((string)$r['fields'], true);
+        if (!is_array($r['fields'])) $r['fields'] = array();
+        $r['field_count'] = count($r['fields']);
+        $r['type_name'] = isset($types[$r['type_code']]) ? $types[$r['type_code']] : null;
+        $r['has_default'] = isset($defs[$r['type_code']]);
+    }
+    unset($r);
+    json_out(array('ok' => true, 'total' => count($rows), 'rows' => $rows, 'types' => $types, 'field_types' => cover_field_types()));
+}
+
+if ($act === 'tpl_save') {
+    $id = param_int('id');
+    $code = strtoupper(trim(param('type_code')));
+    if (!preg_match('/^[A-Z0-9_-]{1,20}$/', $code)) fail('審批類型代碼只能是 1-20 位字母、數字、橫線');
+    if (db_val('SELECT id FROM pm_cover_tpl WHERE type_code = ? AND id <> ?', array($code, $id))) fail('該審批類型已有封面模板');
+    $data = array('type_code' => $code, 'title_en' => mb_substr(trim(param('title_en')), 0, 200), 'title_cn' => mb_substr(trim(param('title_cn')), 0, 200),
+        'statement' => mb_substr(param('statement'), 0, 2000), 'status' => param_int('status', 1) ? 1 : 0, 'updated_at' => now());
+    if ($data['title_en'] === '' && $data['title_cn'] === '') fail('請填寫封面標題');
+    $data['fields'] = json_encode(cover_fields_clean(param('fields')), JSON_UNESCAPED_UNICODE);
+    if ($id) {
+        if (!db_val('SELECT 1 FROM pm_cover_tpl WHERE id = ?', array($id))) fail('模板不存在');
+        db_update('pm_cover_tpl', $data, $id);
+    } else {
+        $id = db_insert('pm_cover_tpl', $data + array('sort' => (int)db_val('SELECT COALESCE(MAX(sort), 0) FROM pm_cover_tpl') + 10));
+    }
+    ok('保存成功', array('id' => $id));
+}
+
+if ($act === 'tpl_delete') {
+    db_q('DELETE FROM pm_cover_tpl WHERE id = ?', array(param_int('id')));
+    ok('刪除成功');
+}
+
+if ($act === 'tpl_reset') {
+    $code = (string)db_val('SELECT type_code FROM pm_cover_tpl WHERE id = ?', array(param_int('id')));
+    if (!isset(cover_tpl_defaults()[$code])) fail('該模板沒有默認設置');
+    cover_tpl_seed($code);
+    ok('已恢復默認');
+}
+
 if ($act === 'save') {
     $vals = array();
     foreach (panel_defs() as $k => $d) {

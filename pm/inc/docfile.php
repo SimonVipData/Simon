@@ -78,7 +78,7 @@ function docf_upload_one($key) {
     if (empty($_FILES[$key]) || !is_array($_FILES[$key]) || is_array($_FILES[$key]['error'])) return null;
     $f = $_FILES[$key];
     if ($f['error'] === UPLOAD_ERR_NO_FILE) return null;
-    if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE || $f['size'] > UPLOAD_MAX_SIZE) throw new PmError('附件不能超過 50MB');
+    upload_check($f['error'], $f['size']);
     if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) throw new PmError('附件上傳失敗');
     $name = str_replace('\\', '/', (string)$f['name']);
     $name = mb_substr(trim(substr($name, (int)strrpos('/' . $name, '/'))), -200);

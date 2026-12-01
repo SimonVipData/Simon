@@ -162,11 +162,37 @@ function pm_schema() {
         "CREATE TABLE IF NOT EXISTS `pm_split_cfg` (`user_id` INT UNSIGNED NOT NULL, `cfg` TEXT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`user_id`)) $t",
         // 按用戶設置的菜單開關（覆蓋控制面板的全局設置）：on = 1 開啟、0 關閉
         "CREATE TABLE IF NOT EXISTS `pm_user_menu` (`user_id` INT UNSIGNED NOT NULL, `page` VARCHAR(30) NOT NULL, `on` TINYINT NOT NULL DEFAULT 1, PRIMARY KEY (`user_id`, `page`)) $t",
+        // 項目帳本：項目預算、往來單位（供應商 / 分包商 / 業主）、項目合同額、收支記錄
+        "CREATE TABLE IF NOT EXISTS `pm_ledger_budget` (`project_id` INT UNSIGNED NOT NULL, `budget` DECIMAL(16,2) NOT NULL DEFAULT 0, `remark` VARCHAR(255) NOT NULL DEFAULT '',
+            `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `updated_at` DATETIME NULL, PRIMARY KEY (`project_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_ledger_party` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `kind` VARCHAR(10) NOT NULL DEFAULT 'supplier', `name` VARCHAR(255) NOT NULL,
+            `contact` VARCHAR(100) NOT NULL DEFAULT '', `phone` VARCHAR(100) NOT NULL DEFAULT '', `bank` VARCHAR(255) NOT NULL DEFAULT '', `remarks` VARCHAR(500) NOT NULL DEFAULT '',
+            `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_lp_kind` (`kind`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_ledger_pc` (`project_id` INT UNSIGNED NOT NULL, `party_id` INT UNSIGNED NOT NULL, `contract` DECIMAL(16,2) NOT NULL DEFAULT 0,
+            `remark` VARCHAR(255) NOT NULL DEFAULT '', `updated_at` DATETIME NULL, PRIMARY KEY (`project_id`, `party_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_ledger` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL, `kind` VARCHAR(4) NOT NULL, `tx_date` DATE NOT NULL,
+            `amount` DECIMAL(16,2) NOT NULL DEFAULT 0, `party_id` INT UNSIGNED NOT NULL DEFAULT 0, `category` VARCHAR(50) NOT NULL DEFAULT '', `handler` VARCHAR(50) NOT NULL DEFAULT '',
+            `method` VARCHAR(10) NOT NULL DEFAULT 'account', `ref_no` VARCHAR(100) NOT NULL DEFAULT '', `summary` VARCHAR(500) NOT NULL DEFAULT '',
+            `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`),
+            KEY `idx_lg_project` (`project_id`, `kind`, `tx_date`), KEY `idx_lg_party` (`party_id`)) $t",
+        // 工程量清單：BQ 項目（vo_id = 0）與 VO 變更項目
+        "CREATE TABLE IF NOT EXISTS `pm_vo` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL, `vo_no` VARCHAR(50) NOT NULL, `title` VARCHAR(255) NOT NULL DEFAULT '',
+            `vo_date` DATE NULL, `status` VARCHAR(10) NOT NULL DEFAULT 'draft', `remarks` VARCHAR(500) NOT NULL DEFAULT '', `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_vo_project` (`project_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_bq_items` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL, `vo_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `section` VARCHAR(100) NOT NULL DEFAULT '', `item_no` VARCHAR(50) NOT NULL DEFAULT '', `description` TEXT NULL, `unit` VARCHAR(20) NOT NULL DEFAULT '',
+            `qty` DECIMAL(16,3) NOT NULL DEFAULT 0, `rate` DECIMAL(16,2) NOT NULL DEFAULT 0, `amount` DECIMAL(18,2) NOT NULL DEFAULT 0, `remarks` VARCHAR(255) NOT NULL DEFAULT '',
+            `sort` INT NOT NULL DEFAULT 0, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`),
+            KEY `idx_bq_project` (`project_id`, `vo_id`, `sort`)) $t",
+        // 自定義封面模板：按審批類型代碼
+        "CREATE TABLE IF NOT EXISTS `pm_cover_tpl` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `type_code` VARCHAR(20) NOT NULL, `title_en` VARCHAR(200) NOT NULL DEFAULT '',
+            `title_cn` VARCHAR(200) NOT NULL DEFAULT '', `fields` MEDIUMTEXT NULL, `statement` TEXT NULL, `status` TINYINT NOT NULL DEFAULT 1, `sort` INT NOT NULL DEFAULT 0,
+            `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_cover_type` (`type_code`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_meta` (`k` VARCHAR(50) NOT NULL, `v` VARCHAR(255) NOT NULL DEFAULT '', PRIMARY KEY (`k`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '12');
+define('PM_SCHEMA_VER', '14');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {
@@ -215,6 +241,8 @@ function pm_migrate() {
         'ver_src' => 'TINYINT NOT NULL DEFAULT 0', 'parent_id' => 'INT UNSIGNED NOT NULL DEFAULT 0',
         'is_latest' => 'TINYINT NOT NULL DEFAULT 1', 'cover' => 'MEDIUMTEXT NULL',
     ));
+    // 用戶上傳附件大小限制（MB）：NULL 跟隨控制面板默認，0 不限制
+    pm_add_cols('pm_users', array('upload_mb' => 'INT NULL'));
     // 工作清單所屬項目（0 = 舊記錄，未指定項目）
     pm_add_cols('pm_worklist', array('project_id' => 'INT UNSIGNED NOT NULL DEFAULT 0'));
     db()->exec('ALTER TABLE pm_docs MODIFY `doc_no` VARCHAR(160) NOT NULL');
@@ -246,6 +274,14 @@ function pm_migrate() {
             db_insert('pm_disk', array('space' => 'company', 'is_dir' => 1, 'name' => '工程資料', 'remark' => '示例文件夾', 'user_id' => $adminId, 'created_at' => $now));
         }
         db_q("REPLACE INTO pm_meta (k, v) VALUES ('seed3', '1')");
+    }
+    // 自定義封面默認模板（只寫入一次）
+    if (!db_val("SELECT v FROM pm_meta WHERE k = 'seed13'")) {
+        cover_tpl_seed();
+        if (!db_val("SELECT id FROM pm_doc_types WHERE code = 'SUB'")) {
+            db_insert('pm_doc_types', array('code' => 'SUB', 'name' => '文件呈交', 'name_en' => 'Submittal', 'sort' => (int)db_val('SELECT COALESCE(MAX(sort), 0) FROM pm_doc_types') + 1));
+        }
+        db_q("REPLACE INTO pm_meta (k, v) VALUES ('seed13', '1')");
     }
     db_q("REPLACE INTO pm_meta (k, v) VALUES ('schema', ?)", array(PM_SCHEMA_VER));
 }
