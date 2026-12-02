@@ -7,7 +7,7 @@ function panel_menu_defs() {
         'project' => '工程信息', 'doc_mine' => '我的文件', 'doc_todo' => '待辦審批', 'doc_done' => '已辦審批', 'doc_all' => '全部文件',
         'office_remind' => '消息提醒', 'office_chat' => '即時溝通', 'office_mail' => '內部郵件', 'office_vote' => '投票',
         'note' => '記事本', 'todo' => '待辦事項', 'worklist' => '工作清單', 'work_calendar' => '工程日曆', 'customer' => '客戶管理',
-        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單',
+        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單', 'quote' => '詢價報價',
         'appr_inquiry' => '詢價審批', 'appr_expense' => '費用審批', 'appr_matter' => '事項審批',
         'disk_personal' => '個人文件', 'disk_share' => '共享文件', 'disk_company' => '公司文件', 'forum' => '工程論壇',
         'weather' => '天氣預測', 'split' => '分屏',

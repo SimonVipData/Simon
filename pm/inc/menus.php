@@ -34,6 +34,7 @@ function pm_menus() {
             $item('勞工管理', 'grtxl.png', 'labor'),
             $item('項目帳本', 'chart_line.png', 'ledger'),
             $item('工程量清單 BQ/VO', 'xzbg.png', 'bq'),
+            $item('詢價報價', 'cgx.png', 'quote'),
         )),
         array('id' => 'appr', 'title' => '內部審批', 'icon' => 'resource/images/menu/wdgl.gif', 'children' => array(
             $item('詢價審批', '24001_s.gif', 'appr_inquiry'),
@@ -100,7 +101,7 @@ function pm_pages() {
         'office_mail' => array('office_mail', false), 'mail_view' => array('mail_view', false),
         'office_vote' => array('office_vote', false), 'vote_view' => array('vote_view', false),
         'work_calendar' => array('work_calendar', false), 'worklist' => array('worklist', false),
-        'weather' => array('weather', false), 'ledger' => array('ledger', false), 'bq' => array('bq', false),
+        'weather' => array('weather', false), 'ledger' => array('ledger', false), 'bq' => array('bq', false), 'quote' => array('quote', false),
         'split' => array('split', false),
         'appr_inquiry' => array('appr_list', false), 'appr_expense' => array('appr_list', false), 'appr_matter' => array('appr_list', false),
         'appr_view' => array('appr_view', false),

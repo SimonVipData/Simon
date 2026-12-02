@@ -36,6 +36,12 @@ if ($f) {
     } elseif ($m === 'ledger') {
         $lp = db_val('SELECT project_id FROM pm_ledger WHERE id = ?', array($rid));
         $allow = menu_on('ledger') && $lp !== null && can_see_project($lp);
+    } elseif ($m === 'quote') {
+        $q = db_row('SELECT project_id, user_id FROM pm_quote WHERE id = ?', array($rid));
+        $allow = menu_on('quote') && $q && ((int)$q['project_id'] ? can_see_project($q['project_id']) : ((int)$q['user_id'] === (int)$me['id'] || is_admin()));
+    } elseif ($m === 'inq_vendor') {
+        $ip = db_val('SELECT i.project_id FROM pm_inq_vendor v JOIN pm_inq_ver r ON r.id = v.ver_id JOIN pm_inq i ON i.id = r.inq_id WHERE v.id = ?', array($rid));
+        $allow = menu_on('quote') && $ip !== null && can_see_project($ip);
     } elseif ($m === 'cover_header') {
         // 項目文件封面頁眉圖片：ref_id 為工程 ID，0 為默認頁眉
         $allow = $rid === 0 || can_see_project($rid);

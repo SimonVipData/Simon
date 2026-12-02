@@ -188,11 +188,36 @@ function pm_schema() {
         "CREATE TABLE IF NOT EXISTS `pm_cover_tpl` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `type_code` VARCHAR(20) NOT NULL, `title_en` VARCHAR(200) NOT NULL DEFAULT '',
             `title_cn` VARCHAR(200) NOT NULL DEFAULT '', `fields` MEDIUMTEXT NULL, `statement` TEXT NULL, `status` TINYINT NOT NULL DEFAULT 1, `sort` INT NOT NULL DEFAULT 0,
             `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_cover_type` (`type_code`)) $t",
+        // 詢價報價：客戶報價單（多版本）、向供應商 / 分包商詢價（多版本、多家回覆）
+        "CREATE TABLE IF NOT EXISTS `pm_quote` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `quote_no` VARCHAR(30) NOT NULL, `customer_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `customer_name` VARCHAR(255) NOT NULL DEFAULT '', `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `title` VARCHAR(255) NOT NULL DEFAULT '', `site_date` DATE NULL,
+            `site_notes` TEXT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_quote_no` (`quote_no`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_quote_ver` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `quote_id` INT UNSIGNED NOT NULL, `ver` INT NOT NULL DEFAULT 1, `ver_date` DATE NULL,
+            `status` VARCHAR(10) NOT NULL DEFAULT 'draft', `reason` VARCHAR(500) NOT NULL DEFAULT '', `markup_pct` DECIMAL(6,2) NOT NULL DEFAULT 0, `discount` DECIMAL(16,2) NOT NULL DEFAULT 0,
+            `remarks` TEXT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_qv` (`quote_id`, `ver`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_quote_item` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `ver_id` INT UNSIGNED NOT NULL, `section` VARCHAR(100) NOT NULL DEFAULT '',
+            `item_no` VARCHAR(50) NOT NULL DEFAULT '', `description` TEXT NULL, `unit` VARCHAR(20) NOT NULL DEFAULT '', `qty` DECIMAL(16,3) NOT NULL DEFAULT 0,
+            `rate` DECIMAL(16,2) NOT NULL DEFAULT 0, `amount` DECIMAL(18,2) NOT NULL DEFAULT 0, `remarks` VARCHAR(255) NOT NULL DEFAULT '', `sort` INT NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`), KEY `idx_qi_ver` (`ver_id`, `sort`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_inq` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `inq_no` VARCHAR(30) NOT NULL, `project_id` INT UNSIGNED NOT NULL, `title` VARCHAR(255) NOT NULL DEFAULT '',
+            `remarks` TEXT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_inq_no` (`inq_no`),
+            KEY `idx_inq_project` (`project_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_inq_ver` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `inq_id` INT UNSIGNED NOT NULL, `ver` INT NOT NULL DEFAULT 1, `ver_date` DATE NULL,
+            `due_date` DATE NULL, `reason` VARCHAR(500) NOT NULL DEFAULT '', `awarded_id` INT UNSIGNED NOT NULL DEFAULT 0, `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_iv` (`inq_id`, `ver`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_inq_item` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `ver_id` INT UNSIGNED NOT NULL, `bq_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `section` VARCHAR(100) NOT NULL DEFAULT '', `item_no` VARCHAR(50) NOT NULL DEFAULT '', `description` TEXT NULL, `unit` VARCHAR(20) NOT NULL DEFAULT '',
+            `qty` DECIMAL(16,3) NOT NULL DEFAULT 0, `remarks` VARCHAR(255) NOT NULL DEFAULT '', `sort` INT NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `idx_ii_ver` (`ver_id`, `sort`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_inq_vendor` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `ver_id` INT UNSIGNED NOT NULL, `party_id` INT UNSIGNED NOT NULL,
+            `status` VARCHAR(10) NOT NULL DEFAULT 'pending', `reply_date` DATE NULL, `remarks` VARCHAR(500) NOT NULL DEFAULT '', `updated_at` DATETIME NULL,
+            PRIMARY KEY (`id`), UNIQUE KEY `uk_ivd` (`ver_id`, `party_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_inq_price` (`vendor_id` INT UNSIGNED NOT NULL, `item_id` INT UNSIGNED NOT NULL, `rate` DECIMAL(16,2) NOT NULL DEFAULT 0,
+            PRIMARY KEY (`vendor_id`, `item_id`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_meta` (`k` VARCHAR(50) NOT NULL, `v` VARCHAR(255) NOT NULL DEFAULT '', PRIMARY KEY (`k`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '14');
+define('PM_SCHEMA_VER', '15');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {
