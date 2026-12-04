@@ -86,7 +86,7 @@ $(function(){
     cols.push({field: 'created_at', title: '創建時間', width: 140, align: 'center'});
     cols.push({field: 'op', title: '操作', width: 110, align: 'center', formatter: function(v, row){
         var a = [];
-        if (row.is_dir != 1 && row.file_id) a.push('<a href="api/file.php?id=' + row.file_id + '" target="_blank" title="點擊下載">下載</a>');
+        if (row.is_dir != 1 && row.file_id) a.push('<a href="api/file.php?id=' + row.file_id + '&dl=1" target="_blank" title="點擊下載">下載</a>');
         if (row.can_write == 1) a.push('<a href="javascript:void(0)" class="pm-disk-del" data-id="' + row.id + '">刪除</a>');
         return a.join('&nbsp;|&nbsp;');
     }});
@@ -119,8 +119,8 @@ $(function(){
             {name: 'creator_name', label: '創建人'}, {name: 'created_at', label: '創建時間'}, {name: 'updated_at', label: '修改時間'},
             {name: 'op', label: '操作', html: function(r){
                 if (!r.file_id) return '';
-                var s = '<a href="api/file.php?id=' + r.file_id + '" target="_blank" style="color:blue;">下載</a>';
-                if (/\.(jpe?g|png|gif)$/i.test(r.name)) s += '&nbsp;&nbsp;<a href="api/file.php?id=' + r.file_id + '&inline=1" target="_blank" style="color:blue;">預覽</a>';
+                var s = '<a href="api/file.php?id=' + r.file_id + '&dl=1" target="_blank" style="color:blue;">下載</a>';
+                if (/\.(jpe?g|png|gif|pdf)$/i.test(r.name)) s += '&nbsp;&nbsp;<a href="api/file.php?id=' + r.file_id + '&inline=1" target="_blank" style="color:blue;">預覽</a>';
                 return s;
             }}];
         PM.detail('文件詳情', fields, row, {width: 560});

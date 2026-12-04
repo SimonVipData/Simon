@@ -267,12 +267,7 @@ if ($act === 'file') {
         exit('附件不存在');
     }
     $path = docf_abs($f['file_path']);
-    header('Content-Type: application/octet-stream');
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Length: ' . filesize($path));
-    header("Content-Disposition: attachment; filename=\"download\"; filename*=UTF-8''" . rawurlencode($f['file_name']));
-    readfile($path);
-    exit;
+    file_send($path, $f['file_name']);
 }
 
 if ($act === 'get') {
@@ -290,12 +285,7 @@ if ($act === 'download') {
         exit('附件不存在');
     }
     $path = docf_abs($doc['file_path']);
-    header('Content-Type: application/octet-stream');
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Length: ' . filesize($path));
-    header("Content-Disposition: attachment; filename=\"download\"; filename*=UTF-8''" . rawurlencode($doc['file_name']));
-    readfile($path);
-    exit;
+    file_send($path, $doc['file_name']);
 }
 
 if ($act === 'form_opts') {

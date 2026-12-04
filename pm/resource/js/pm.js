@@ -22,6 +22,13 @@ var PM = {
             if ($.fn.datagrid) $.fn.datagrid.defaults.loadMsg = '正在處理，請稍候...';
         }
         // 文件拖到頁面其他位置時，不讓瀏覽器直接打開該文件而離開系統
+        // 圖片、PDF 附件鏈接在新窗口用瀏覽器打開（捕獲階段處理，避免被表格等控件攔截冒泡）
+        document.addEventListener('click', function (e) {
+            var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a || a.target) return;
+            var h = a.getAttribute('href') || '';
+            if (/api\/(file|doc|docfile)\.php/.test(h) && h.indexOf('dl=1') < 0 && /\.(jpe?g|png|gif|pdf)$/i.test($.trim($(a).text()))) a.target = '_blank';
+        }, true);
         $(document).on('dragover drop', function (e) {
             var dt = e.originalEvent.dataTransfer;
             if (dt && Array.prototype.indexOf.call(dt.types || [], 'Files') >= 0 && !$(e.target).is('input[type=file]')) e.preventDefault();

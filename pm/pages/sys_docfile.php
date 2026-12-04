@@ -50,10 +50,10 @@ $(function(){
             {field: 'up_at', title: '上傳時間', width: 140, align: 'center'},
             {field: 'replaced', title: '最近替換', width: 180, align: 'center'}
         ]],
-        onDblClickRow: function(i, row){ window.location.href = url(row); }
+        onDblClickRow: function(i, row){ window.open(url(row)); }
     });
     $(U + '_reload').click(function(){ PM.reload(dg); });
-    $(U + '_down').click(function(){ var r = PM.selected(dg); if (r) window.location.href = url(r); });
+    $(U + '_down').click(function(){ var r = PM.selected(dg); if (r) window.location.href = url(r) + '&dl=1'; });
     $(U + '_view').click(function(){ var r = PM.selected(dg); if (r) PM.viewDoc(r.doc_id); });
     $(U + '_replace').click(function(){
         var r = PM.selected(dg);

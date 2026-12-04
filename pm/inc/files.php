@@ -72,6 +72,20 @@ function files_del_param() {
     return array_values(array_filter(array_map('intval', explode(',', param('del_files')))));
 }
 
+/** 輸出附件：圖片、PDF 默認在瀏覽器中打開（dl=1 強制下載），其餘類型下載 */
+function file_send($path, $name) {
+    $types = array('jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'pdf' => 'application/pdf');
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    $inline = isset($types[$ext]) && param('dl') !== '1';
+    header('Content-Type: ' . ($inline ? $types[$ext] : 'application/octet-stream'));
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Length: ' . filesize($path));
+    header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . "; filename=\"download\"; filename*=UTF-8''" . rawurlencode($name));
+    header('Cache-Control: private, max-age=3600');
+    readfile($path);
+    exit;
+}
+
 function file_is_image($name) {
     return in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), array('jpg', 'jpeg', 'png', 'gif'), true);
 }

@@ -55,12 +55,4 @@ if (!$allow || !preg_match('/^[0-9a-f_]+\.bin$/', $f['file_path']) || !is_file($
     http_response_code(404);
     exit('附件不存在');
 }
-$img = array('jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif');
-$ext = strtolower(pathinfo($f['file_name'], PATHINFO_EXTENSION));
-$inline = param('inline') === '1' && isset($img[$ext]);
-header('Content-Type: ' . ($inline ? $img[$ext] : 'application/octet-stream'));
-header('X-Content-Type-Options: nosniff');
-header('Content-Length: ' . filesize($path));
-header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . "; filename=\"download\"; filename*=UTF-8''" . rawurlencode($f['file_name']));
-header('Cache-Control: private, max-age=3600');
-readfile($path);
+file_send($path, $f['file_name']);
