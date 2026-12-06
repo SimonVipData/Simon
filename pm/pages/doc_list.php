@@ -83,7 +83,7 @@ $(function(){
                 {name: 'doc_no', label: '文件編號', type: 'static'}
             ] : [
                 {name: 'project_id', label: '所屬工程', type: 'select', options: projects, required: true, hint: '括號內為該工程的文件審批流程'},
-                {name: 'type_code', label: '審批類型', type: 'select', options: types, required: true, hint: '保存後自動生成文件編號：工程英文名-審批類型-三位流水號，擬稿即占用編號'}
+                {name: 'type_code', label: '審批類型', type: 'select', options: types, required: true, hint: '保存後自動生成文件編號：工程英文名-審批類型-三位流水號，擬稿即占用編號（文件刪除後編號是否釋放，由控制面板設置）'}
             ];
             fields.push(
                 {name: 'disc_code', label: '專業分類', type: 'select', options: discs, required: true},

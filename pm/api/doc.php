@@ -34,6 +34,22 @@ function doc_reserve_no($nameEn, $typeCode) {
     $prefix = project_en_token($nameEn) . '-' . $typeCode;
     db_q('INSERT INTO pm_doc_seq (prefix, last_no) VALUES (?, 0) ON DUPLICATE KEY UPDATE last_no = last_no', array($prefix));
     $n = (int)db_val('SELECT last_no FROM pm_doc_seq WHERE prefix = ? FOR UPDATE', array($prefix));
+    if (panel_get('doc_no_release') === 1) {
+        // 編號釋放：取最小的未被使用的流水號（已刪除文件的編號可再使用）
+        $used = array();
+        foreach (db_rows('SELECT base_no, doc_no FROM pm_docs WHERE base_no LIKE ? OR doc_no LIKE ?', array(addcslashes($prefix . '-', '%_\\') . '%', addcslashes($prefix . '-', '%_\\') . '%')) as $r) {
+            foreach (array($r['base_no'], $r['doc_no']) as $v) {
+                if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)(-[A-Za-z0-9]+)?$/', $v, $m)) $used[(int)$m[1]] = true;
+            }
+        }
+        $free = 1;
+        while (isset($used[$free])) $free++;
+        $base = $prefix . '-' . sprintf('%03d', $free);
+        if (!db_val('SELECT id FROM pm_docs WHERE base_no = ? OR doc_no = ? LIMIT 1', array($base, $base))) {
+            if ($free > $n) db_q('UPDATE pm_doc_seq SET last_no = ? WHERE prefix = ?', array($free, $prefix));
+            return $base;
+        }
+    }
     do {
         $n++;
         $base = $prefix . '-' . sprintf('%03d', $n);
@@ -455,7 +471,7 @@ if ($act === 'delete') {
         if (!$doc) throw new PmError('文件不存在');
         if (!$admin) {
             if ((int)$doc['creator_id'] !== (int)$me['id']) throw new PmError('只能刪除自己創建的文件');
-            if ((int)$doc['status'] !== DOC_DRAFT) throw new PmError('只有擬稿狀態的文件可以刪除（文件編號仍保留占用）');
+            if ((int)$doc['status'] !== DOC_DRAFT) throw new PmError('只有擬稿狀態的文件可以刪除');
         }
         if ((int)$doc['is_latest'] && (int)$doc['parent_id']) db_update('pm_docs', array('is_latest' => 1), $doc['parent_id']);
         $files = array_column(db_rows('SELECT file_path FROM pm_doc_files WHERE doc_id = ?', array($id)), 'file_path');

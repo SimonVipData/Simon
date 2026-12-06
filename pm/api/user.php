@@ -93,6 +93,7 @@ if ($act === 'delete') {
     if (db_val('SELECT id FROM pm_apprs WHERE user_id = ? LIMIT 1', array($id)) || db_val('SELECT id FROM pm_appr_steps WHERE user_id = ? LIMIT 1', array($id))) fail('該用戶已參與內部審批，不能刪除，可改為停用');
     if (db_val('SELECT id FROM pm_docs WHERE creator_id = ? LIMIT 1', array($id))) fail('該用戶已創建工程文件，不能刪除，可改為停用');
     db_q('DELETE FROM pm_user_menu WHERE user_id = ?', array($id));
+    db_q('DELETE FROM pm_user_pref WHERE user_id = ?', array($id));
     // 刪除該用戶的個人網盤文件
     require_once __DIR__ . '/../inc/files.php';
     foreach (db_rows("SELECT id, is_dir FROM pm_disk WHERE space = 'personal' AND user_id = ?", array($id)) as $d) {

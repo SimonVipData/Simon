@@ -5,6 +5,12 @@ require_login();
 $user = current_user();
 $menus = pm_menus();
 $admin = is_admin();
+$qmAll = qmenu_candidates();
+$qmCfg = qmenu_cfg($user['id']);
+$qmShow = $qmCfg['items'] ? array_intersect_key($qmAll, array_flip($qmCfg['items'])) : $qmAll;
+$qmHome = isset($qmAll[$qmCfg['home']]) ? $qmCfg['home'] : '';
+$qmList = array();
+foreach ($qmAll as $pg => $c) $qmList[] = array('page' => $pg, 'title' => $c['title'], 'group' => $c['group']);
 ?>
 <!DOCTYPE html>
 <html>
@@ -72,9 +78,9 @@ $admin = is_admin();
                         <div id="nav" class="easyui-accordion" fit="true">
                             <div title="快速菜單" iconCls="ui-icon-computer">
                                 <ul class="ul-menu" style="margin-left:2px;margin-right:2px;margin-top:2px">
-                                    <?php foreach ($menus as $m): if ($m['id'] === 'me') continue; foreach ($m['children'] as $c): ?>
-                                    <li><a href="page.php?name=<?php echo $c['page']; ?>" target="navTab" rel="home_<?php echo $c['rel']; ?>" external="false" title="<?php echo h($c['title']); ?>"><img src="resource/images/menu/<?php echo $c['icon']; ?>"/>&nbsp;&nbsp;<?php echo h($c['title']); ?></a></li>
-                                    <?php endforeach; endforeach; ?>
+                                    <?php foreach ($qmShow as $pg => $c): ?>
+                                    <li><a href="page.php?name=<?php echo $pg; ?>" target="navTab" rel="home_<?php echo $c['rel']; ?>" external="false" title="<?php echo h($c['title']); ?>"><img src="resource/images/menu/<?php echo $c['icon']; ?>"/>&nbsp;&nbsp;<?php echo h($c['title']); ?></a></li>
+                                    <?php endforeach; ?>
                                 </ul>
                             </div>
                             <div title="當前用戶" iconCls="ui-icon-group">
@@ -136,6 +142,51 @@ $admin = is_admin();
         tick(); setInterval(tick, 1000);
         PM.ping(); setInterval(PM.ping, 30000);
         <?php if (!empty($_SESSION['pm_locked'])): ?>PM.lockShow();<?php endif; ?>
+        var qm = {all: <?php echo js_json($qmList); ?>, items: <?php echo js_json(array_keys($qmShow)); ?>, home: <?php echo js_json($qmHome); ?>};
+        var $qmTool = $('<a href="javascript:void(0)" class="icon-edit pm-qm-set" title="快速菜單設置"></a>').click(function (e) {
+            e.stopPropagation();
+            var groups = [], byGroup = {}, $box;
+            $.each(qm.all, function (i, c) {
+                if (!byGroup[c.group]) { byGroup[c.group] = []; groups.push(c.group); }
+                byGroup[c.group].push(c);
+            });
+            PM.form({
+                title: '快速菜單設置', width: 620, url: 'api/me.php?act=qmenu_save',
+                fields: [
+                    {name: 'items', label: '要顯示的菜單', type: 'custom', render: function ($el) {
+                        $box = $('<div style="max-height:330px;overflow:auto;border:1px solid #ddd;padding:4px 8px;"/>').appendTo($el);
+                        $('<div style="padding:2px 0 4px;border-bottom:1px dashed #ddd;"/>')
+                            .append($('<a href="javascript:void(0)">全選</a>').click(function () { $box.find('.pm-qm-i').prop('checked', true); }))
+                            .append(' &nbsp; ')
+                            .append($('<a href="javascript:void(0)">全不選</a>').click(function () { $box.find('.pm-qm-i').prop('checked', false); }))
+                            .appendTo($box);
+                        $.each(groups, function (i, g) {
+                            var $g = $('<div style="padding:4px 0;"/>').appendTo($box);
+                            $('<label style="display:block;font-weight:bold;margin:0 0 2px;"/>')
+                                .append($('<input type="checkbox" style="margin:0 4px 0 0;"/>').change(function () { $g.find('.pm-qm-i').prop('checked', this.checked); }))
+                                .append(document.createTextNode(g)).appendTo($g);
+                            var $items = $('<div class="pm-user-pick" style="padding-left:18px;"/>').appendTo($g);
+                            $.each(byGroup[g], function (j, c) {
+                                $('<label/>').append($('<input type="checkbox" class="pm-qm-i" style="margin:0 4px 0 0;"/>').val(c.page).prop('checked', $.inArray(c.page, qm.items) >= 0))
+                                    .append(document.createTextNode(c.title)).appendTo($items);
+                            });
+                        });
+                    }, getValue: function () { return $box.find('.pm-qm-i:checked').map(function () { return this.value; }).get().join(','); }},
+                    {name: 'home', label: '進入系統的首頁', type: 'select', value: qm.home, options: [{value: '', text: '首頁（默認）'}].concat($.map(qm.all, function (c) { return {value: c.page, text: c.group + ' - ' + c.title}; })),
+                        hint: '登入系統後自動打開的頁面（在「首頁」旁的標籤中打開）。'}
+                ],
+                buttons: [{text: '保存', iconCls: 'icon-ok'}, {text: '恢復默認', iconCls: 'icon-undo', extra: {reset: 1}}],
+                beforeSubmit: function (fd) {
+                    if (fd.get && fd.get('reset') !== '1' && !fd.get('items')) { PM.alert('請至少選擇一個要顯示的菜單'); return false; }
+                },
+                onOk: function () { window.location.reload(); }
+            });
+        });
+        var $qmHead = $('#nav').accordion('panels')[0].panel('header');
+        $qmHead.find('.panel-tool').prepend($qmTool);
+        <?php if ($qmHome): $hc = $qmAll[$qmHome]; ?>
+        setTimeout(function () { navTab.addTab(<?php echo js_json($hc['title']); ?>, 'page.php?name=<?php echo $qmHome; ?>', 'home_<?php echo $hc['rel']; ?>', false); }, 300);
+        <?php endif; ?>
     });
 </script>
 </body>

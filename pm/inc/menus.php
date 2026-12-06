@@ -85,6 +85,23 @@ function pm_menus() {
     return $menus;
 }
 
+/** 可放入快速菜單的頁面：page => array(title, icon, rel, 分組名)；按當前用戶權限過濾 */
+function qmenu_candidates() {
+    $out = array();
+    foreach (pm_menus() as $m) {
+        if ($m['id'] === 'me') continue;
+        foreach ($m['children'] as $c) if (!isset($out[$c['page']])) $out[$c['page']] = array('title' => $c['title'], 'icon' => $c['icon'], 'rel' => $c['rel'], 'group' => $m['title']);
+    }
+    return $out;
+}
+
+/** 當前用戶的快速菜單設置：items 要顯示的頁面（空 = 全部）、home 進入系統的首頁（空 = 首頁） */
+function qmenu_cfg($uid) {
+    $v = db_val("SELECT v FROM pm_user_pref WHERE user_id = ? AND k = 'qmenu'", array((int)$uid));
+    $c = $v ? json_decode($v, true) : null;
+    return array('items' => is_array($c) && !empty($c['items']) ? (array)$c['items'] : array(), 'home' => is_array($c) && isset($c['home']) ? (string)$c['home'] : '');
+}
+
 /** 頁面白名單：name => array(文件, 權限(false 全員 / true 管理員 / 'super' 超級管理員)[, 通用模塊名]) */
 function pm_pages() {
     $pages = array(

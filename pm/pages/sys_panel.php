@@ -34,6 +34,8 @@ $menuNames = panel_menu_defs();
     <table class="pm-detail" style="max-width:860px;">
         <tr><th>普通用戶刪除報審記錄</th><td><?php echo $radio('doc_user_del'); ?>
             <div class="pm-note" style="margin:4px 0 0 0;">關閉（默認）：普通用戶「我的文件」沒有「刪除」功能，只有 admin、xadmin 可刪除報審記錄；開啟：普通用戶可刪除自己創建的擬稿文件。</div></td></tr>
+        <tr><th>審批文件編號釋放</th><td><?php echo $radio('doc_no_release'); ?>
+            <div class="pm-note" style="margin:4px 0 0 0;">開啟（默認）：審批文件被刪除後，其「文件編號」釋放出來，新增審批文件時優先使用最小的空缺編號；關閉：已刪除文件的編號不再使用，新文件按流水號順延。</div></td></tr>
         <tr><th></th><td><a class="easyui-linkbutton pm-panel-save" icon="icon-ok">保存設置</a></td></tr>
     </table>
 </form>

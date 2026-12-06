@@ -24,6 +24,7 @@ function panel_defs() {
     $defs = array(
         'cal_own_only' => array('工程日曆默認只顯示自己創建的事件', 1),
         'doc_user_del' => array('普通用戶刪除報審記錄', 0),
+        'doc_no_release' => array('審批文件編號釋放', 1),
     );
     foreach (panel_lang_defs() as $k => $t) $defs['lang_' . $k] = array($t, in_array($k, array('en', 'pt'), true) ? 0 : 1);
     foreach (panel_menu_defs() as $k => $t) $defs['menu_' . $k] = array($t, 1);

@@ -33,12 +33,33 @@ if ($act === 'logs') {
     ));
 }
 
+if ($act === 'qmenu_save') {
+    // 快速菜單：要顯示的菜單（items 為空表示全部顯示）及進入系統的首頁（home 為空表示「首頁」）
+    api_guard();
+    require_once __DIR__ . '/../inc/menus.php';
+    $me = current_user();
+    if (param_int('reset') === 1) {
+        db_q("DELETE FROM pm_user_pref WHERE user_id = ? AND k = 'qmenu'", array($me['id']));
+        ok('已恢復默認設置');
+    }
+    $all = array_keys(qmenu_candidates());
+    $items = array_values(array_intersect($all, array_filter(explode(',', param('items')))));
+    if (!$items) fail('請至少選擇一個要顯示的菜單');
+    $home = param('home');
+    if ($home !== '' && !in_array($home, $all, true)) fail('進入系統的首頁無效');
+    $cfg = array('items' => count($items) === count($all) ? array() : $items, 'home' => $home);
+    db_q("REPLACE INTO pm_user_pref (user_id, k, v, updated_at) VALUES (?, 'qmenu', ?, ?)", array($me['id'], json_encode($cfg), now()));
+    ok('保存成功');
+}
+
 if ($act === 'ping') {
     // 心跳：扣減積分（current_user 內完成）、更新在線時間、返回各類未讀數；鎖定時仍可調用
     $GLOBALS['pm_lock_ok'] = true;
     api_guard(false, false);
     $me = current_user();
     db_q('UPDATE pm_users SET active_at = ? WHERE id = ?', array(now(), $me['id']));
+    require_once __DIR__ . '/../inc/backup.php';
+    autobk_tick();
     json_out(array('ok' => true, 'locked' => !empty($_SESSION['pm_locked']), 'limited' => $me['role_type'] === 'user', 'credits' => (int)$me['credits']) + pm_counts($me));
 }
 
