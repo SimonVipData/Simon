@@ -1,0 +1,48 @@
+/* 施工計劃甘特圖 */
+.pg{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;font-size:12px;background:#fff;overflow:hidden;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.pg-l{flex:none;overflow:auto;}
+.pg-sp{flex:none;width:5px;cursor:col-resize;background:#e0ecff;border-left:1px solid #95b8e7;border-right:1px solid #95b8e7;}
+.pg-r{flex:1;overflow:auto;position:relative;}
+.pg-t{border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;}
+.pg-t th{position:sticky;top:0;z-index:6;height:40px;background:#f2f2f2;border-right:1px solid #ccc;border-bottom:1px solid #bbb;font-weight:normal;padding:0 3px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-align:center;}
+.pg-t th .pg-cx{color:#c00;margin-left:3px;cursor:pointer;text-decoration:none;}
+.pg-t th.pg-add a{color:#06c;cursor:pointer;}
+.pg-t td{height:24px;border-right:1px solid #e6e6e6;border-bottom:1px solid #e6e6e6;padding:0 3px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:23px;}
+.pg-t td.n{text-align:center;color:#666;background:#fafafa;}
+.pg-t td.c{text-align:center;}
+.pg-t tr.pg-par td{font-weight:bold;}
+.pg-t tr.pg-sel td{background:#fbec88;}
+.pg-t tr.pg-err td{color:#c00;}
+.pg-tg{display:inline-block;width:12px;text-align:center;cursor:pointer;color:#555;font-weight:normal;}
+input.pg-in{width:100%;height:22px;margin:0;padding:0 2px;border:1px solid transparent;border-radius:0;box-shadow:none;background:transparent;font-size:12px;line-height:20px;box-sizing:border-box;vertical-align:top;color:inherit;font-weight:inherit;}
+input.pg-in:hover{border-color:#cfdcec;}
+input.pg-in:focus{border-color:#66afe9;background:#fff;outline:none;box-shadow:none;}
+.pg-name{display:flex;align-items:center;}
+.pg-name input.pg-in{flex:1;width:auto;min-width:0;}
+.pg-rh{position:sticky;top:0;z-index:6;height:40px;background:#f2f2f2;border-bottom:1px solid #bbb;box-sizing:border-box;}
+.pg-h1,.pg-h2{position:relative;height:20px;}
+.pg-hc{position:absolute;top:0;height:20px;line-height:20px;text-align:center;border-right:1px solid #ddd;border-bottom:1px solid #ddd;box-sizing:border-box;overflow:hidden;white-space:nowrap;font-size:11px;}
+.pg-hc.nw-h{color:#c62828;background:#fbd5d5;}
+.pg-hc.nw-w{color:#777;background:#e3e3e3;}
+.pg-rb{position:relative;}
+.pg-rs{position:absolute;left:0;right:0;height:24px;background:#fbec88;opacity:.6;}
+.pg-nw{position:absolute;top:0;bottom:0;pointer-events:none;z-index:3;}
+.pg-nw.h{background:rgba(229,57,53,.16);}
+.pg-nw.w{background:rgba(0,0,0,.08);}
+.pg-bar{position:absolute;top:6px;height:12px;background:#9cc3ee;border:1px solid #4a7ebb;box-sizing:border-box;border-radius:2px;z-index:2;overflow:hidden;cursor:pointer;}
+.pg-prog{position:absolute;left:0;top:0;bottom:0;background:#2e6cb5;}
+.pg-sum{position:absolute;top:7px;height:6px;background:#333;z-index:2;cursor:pointer;}
+.pg-sum:before,.pg-sum:after{content:"";position:absolute;top:6px;border-top:5px solid #333;border-left:4px solid transparent;border-right:4px solid transparent;}
+.pg-sum:before{left:-4px;}.pg-sum:after{right:-4px;}
+.pg-sum .pg-prog{background:#888;}
+.pg-ms{position:absolute;top:6px;width:11px;height:11px;background:#222;transform:rotate(45deg);z-index:2;cursor:pointer;}
+.pg-lbl{position:absolute;top:0;line-height:24px;font-size:11px;color:#333;white-space:nowrap;z-index:2;pointer-events:none;}
+.pg-today{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #e53935;z-index:4;pointer-events:none;}
+.pg-dep{position:absolute;left:0;top:0;pointer-events:none;z-index:4;overflow:visible;}
+.pg-empty{padding:30px;color:#999;text-align:center;}
+.pg-lg{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin:0 3px 0 10px;border:1px solid #ccc;}
+.pg.pg-print{position:static;display:flex;overflow:visible;}
+.pg-print .pg-l,.pg-print .pg-r{overflow:visible;}
+.pg-print .pg-r{flex:none;}
+.pg-print .pg-t th,.pg-print .pg-rh{position:static;}
+.pg-print .pg-l{border-right:1px solid #999;}

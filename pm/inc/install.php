@@ -186,6 +186,14 @@ function pm_schema() {
             `qty` DECIMAL(16,3) NOT NULL DEFAULT 0, `rate` DECIMAL(16,2) NOT NULL DEFAULT 0, `amount` DECIMAL(18,2) NOT NULL DEFAULT 0, `remarks` VARCHAR(255) NOT NULL DEFAULT '',
             `sort` INT NOT NULL DEFAULT 0, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`),
             KEY `idx_bq_project` (`project_id`, `vo_id`, `sort`)) $t",
+        // 施工計劃（甘特圖）：nowork 不能施工日設置（JSON），cols 自定義列（JSON）；任務 pred 為前置任務 ID（逗號分隔），extra 自定義列的值（JSON）
+        "CREATE TABLE IF NOT EXISTS `pm_plans` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL, `name` VARCHAR(200) NOT NULL,
+            `start_date` DATE NULL, `manager` VARCHAR(100) NOT NULL DEFAULT '', `remark` TEXT NULL, `nowork` TEXT NULL, `cols` TEXT NULL, `ver` INT UNSIGNED NOT NULL DEFAULT 1,
+            `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_pl_project` (`project_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_plan_tasks` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `plan_id` INT UNSIGNED NOT NULL, `sort` INT NOT NULL DEFAULT 0,
+            `level` TINYINT UNSIGNED NOT NULL DEFAULT 0, `name` VARCHAR(255) NOT NULL DEFAULT '', `progress` TINYINT UNSIGNED NOT NULL DEFAULT 0, `duration` INT NOT NULL DEFAULT 1,
+            `start_date` DATE NULL, `end_date` DATE NULL, `pred` VARCHAR(500) NOT NULL DEFAULT '', `remark` VARCHAR(1000) NOT NULL DEFAULT '', `extra` TEXT NULL,
+            PRIMARY KEY (`id`), KEY `idx_pt_plan` (`plan_id`, `sort`)) $t",
         // 自定義封面模板：按審批類型代碼
         "CREATE TABLE IF NOT EXISTS `pm_cover_tpl` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `type_code` VARCHAR(20) NOT NULL, `title_en` VARCHAR(200) NOT NULL DEFAULT '',
             `title_cn` VARCHAR(200) NOT NULL DEFAULT '', `fields` MEDIUMTEXT NULL, `statement` TEXT NULL, `status` TINYINT NOT NULL DEFAULT 1, `sort` INT NOT NULL DEFAULT 0,
@@ -219,7 +227,7 @@ function pm_schema() {
     );
 }
 
-define('PM_SCHEMA_VER', '16');
+define('PM_SCHEMA_VER', '17');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {
