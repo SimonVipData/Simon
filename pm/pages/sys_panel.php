@@ -9,13 +9,17 @@ $radio = function ($k, $on = '開啟', $off = '關閉') {
 $menuGroups = array(
     '工程文件' => array('project', 'doc_mine', 'doc_todo', 'doc_done', 'doc_all'),
     '個人辦公' => array('office_remind', 'office_chat', 'office_mail', 'office_vote'),
-    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor', 'ledger', 'bq'),
+    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor', 'ledger', 'bq', 'quote', 'plan'),
     '內部審批' => array('appr_inquiry', 'appr_expense', 'appr_matter'),
     '網盤資料' => array('disk_personal', 'disk_share', 'disk_company'),
     '工程輔助' => array('weather', 'split'),
     '工程論壇' => array('forum'),
 );
 $menuNames = panel_menu_defs();
+$listed = array();
+foreach ($menuGroups as $pages) $listed = array_merge($listed, $pages);
+$rest = array_values(array_diff(array_keys($menuNames), $listed));
+if ($rest) $menuGroups['其他'] = $rest;
 ?>
 <div class="easyui-tabs" fit="true" border="false" id="<?php echo $uid; ?>_tabs">
 <div title="系統開關" style="overflow:auto;">
