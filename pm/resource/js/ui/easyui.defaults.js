@@ -278,6 +278,13 @@ $.fn.form.defaults.onLoadError = function(XMLHttpRequest, textStatus, errorThrow
 $.ajaxSetup({
 	
 	error : function(XMLHttpRequest, textStatus, errorThrown) {
+			var st = XMLHttpRequest.status;
+			if (textStatus === 'abort') return;
+			if (st === 0 || st === 502 || st === 503 || st === 504 || (st >= 520 && st <= 530)) {
+				var msg = '網絡連接暫時中斷，未能連接服務器' + (st ? '（狀態 ' + st + '）' : '') + '，請檢查網絡後重試。';
+				if ($.messager) { $.messager.progress('close'); $.messager.alert('網絡連接中斷', msg, 'warning'); } else { alert(msg); }
+				return;
+			}
 			if ($.messager) {
 				var html="<div>状态: " + XMLHttpRequest.status+"</div>" 
 				+ "<div>信息: "+textStatus + "</div>"

@@ -103,7 +103,7 @@ var PM = {
     refreshTodo: function () { PM.ping(); },
     /** 心跳：刷新未讀數與積分；普通用戶積分用完時強制退出 */
     ping: function () {
-        $.ajax({url: 'api/me.php', data: {act: 'ping'}, dataType: 'json', global: false}).done(function (res) {
+        $.ajax({url: 'api/me.php', data: {act: 'ping'}, dataType: 'json', global: false, error: $.noop}).done(function (res) {
             if (!res || !res.ok) return;
             $('#ft_todo').text(res.doc + res.appr + res.notice + (res.reg || 0) + (res.equip || 0));
             $('#ft_mail').text(res.mail);

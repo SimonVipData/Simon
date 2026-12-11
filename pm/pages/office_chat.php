@@ -16,7 +16,7 @@ $(function(){
     var U = '#<?php echo $uid; ?>', me = <?php echo (int)$user['id']; ?>, peer = 0, last = 0, busy = false;
     var $msgs = $(U + '_msgs'), $users = $(U + '_users'), $text = $(U + '_text');
     function loadUsers() {
-        $.ajax({url: 'api/chat.php', data: {act: 'users'}, dataType: 'json', global: false}).done(function(res){
+        $.ajax({url: 'api/chat.php', data: {act: 'users'}, dataType: 'json', global: false, error: $.noop}).done(function(res){
             if (!res || !res.ok) return;
             var list = [{id: 0, name: '公共群聊', role: '全體成員', unread: res.pub_unread, online: true}].concat(res.users);
             $users.empty();
@@ -34,7 +34,7 @@ $(function(){
         if (busy) return;
         busy = true;
         var p = peer;
-        $.ajax({url: 'api/chat.php', data: {act: 'msgs', peer: p, after: last}, dataType: 'json', global: false}).done(function(res){
+        $.ajax({url: 'api/chat.php', data: {act: 'msgs', peer: p, after: last}, dataType: 'json', global: false, error: $.noop}).done(function(res){
             if (!res || !res.ok || p !== peer) return;
             $.each(res.rows, function(i, m){
                 if (m.id <= last) return;
