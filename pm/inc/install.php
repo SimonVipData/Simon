@@ -223,11 +223,21 @@ function pm_schema() {
             PRIMARY KEY (`id`), UNIQUE KEY `uk_ivd` (`ver_id`, `party_id`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_inq_price` (`vendor_id` INT UNSIGNED NOT NULL, `item_id` INT UNSIGNED NOT NULL, `rate` DECIMAL(16,2) NOT NULL DEFAULT 0,
             PRIMARY KEY (`vendor_id`, `item_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_equip` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `code` VARCHAR(50) NOT NULL DEFAULT '', `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `model` VARCHAR(100) NOT NULL DEFAULT '', `qty` INT NOT NULL DEFAULT 1, `location` VARCHAR(200) NOT NULL DEFAULT '', `cert_no` VARCHAR(100) NOT NULL DEFAULT '',
+            `cert_expiry` DATE NULL, `remark` TEXT NULL, `last_loan_id` INT UNSIGNED NOT NULL DEFAULT 0, `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_equip_loans` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `equip_id` INT UNSIGNED NOT NULL, `user_id` INT UNSIGNED NOT NULL,
+            `qty` INT NOT NULL DEFAULT 1, `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `purpose` VARCHAR(500) NOT NULL DEFAULT '', `plan_back` DATE NULL,
+            `status` TINYINT NOT NULL DEFAULT 0, `apply_at` DATETIME NOT NULL, `approve_user_id` INT UNSIGNED NOT NULL DEFAULT 0, `approve_at` DATETIME NULL,
+            `approve_note` VARCHAR(500) NOT NULL DEFAULT '', `out_at` DATETIME NULL, `return_at` DATETIME NULL, `return_note` VARCHAR(500) NOT NULL DEFAULT '',
+            `confirm_user_id` INT UNSIGNED NOT NULL DEFAULT 0, `back_at` DATETIME NULL, `confirm_note` VARCHAR(500) NOT NULL DEFAULT '', `notify` TINYINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`), KEY `idx_equip` (`equip_id`, `status`), KEY `idx_user` (`user_id`, `status`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_meta` (`k` VARCHAR(50) NOT NULL, `v` VARCHAR(255) NOT NULL DEFAULT '', PRIMARY KEY (`k`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '17');
+define('PM_SCHEMA_VER', '18');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {

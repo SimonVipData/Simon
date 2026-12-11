@@ -17,6 +17,12 @@ function pm_counts($me) {
     );
     // 管理員：待審核的注冊申請
     $c['reg'] = is_admin() ? (int)db_val('SELECT COUNT(*) FROM pm_users WHERE reg_state = 1 AND status = 0') : 0;
+    // 設備管理：設備管理人待審批 / 待確認歸還，使用人的審批結果
+    $c['equip'] = 0;
+    if (menu_on('equip')) {
+        if (is_equip_mgr($uid)) $c['equip'] += (int)db_val('SELECT COUNT(*) FROM pm_equip_loans WHERE status IN (0, 3)');
+        $c['equip'] += (int)db_val('SELECT COUNT(*) FROM pm_equip_loans WHERE user_id = ? AND notify = 1', array($uid));
+    }
     $c['total'] = array_sum($c);
     return $c;
 }

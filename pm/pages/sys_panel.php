@@ -9,7 +9,7 @@ $radio = function ($k, $on = '開啟', $off = '關閉') {
 $menuGroups = array(
     '工程文件' => array('project', 'doc_mine', 'doc_todo', 'doc_done', 'doc_all'),
     '個人辦公' => array('office_remind', 'office_chat', 'office_mail', 'office_vote'),
-    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor', 'ledger', 'bq', 'quote', 'plan'),
+    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor', 'ledger', 'bq', 'quote', 'plan', 'equip'),
     '內部審批' => array('appr_inquiry', 'appr_expense', 'appr_matter'),
     '網盤資料' => array('disk_personal', 'disk_share', 'disk_company'),
     '工程輔助' => array('weather', 'split'),
@@ -103,6 +103,14 @@ if ($rest) $menuGroups['其他'] = $rest;
     </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">每個附件的最大大小，0 MB 為無限制（仍受服務器上傳上限 <?php echo h(ini_get('upload_max_filesize')); ?> 限制）；可按住 Ctrl 多選用戶</span></div></div>
     <table id="<?php echo $uid; ?>_up_dg" toolbar="#<?php echo $uid; ?>_up_tb"></table>
 </div>
+<div title="設備管理人">
+    <div id="<?php echo $uid; ?>_em_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
+        <a class="easyui-linkbutton" icon="icon-ok" plain="true" data-em="on">設為設備管理人</a>
+        <a class="easyui-linkbutton" icon="icon-cancel" plain="true" data-em="off">取消設備管理人</a>
+        <a class="easyui-linkbutton" icon="icon-reload" plain="true" data-em="reload">刷新</a>
+    </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">設備管理人負責維護「工程實務 → 設備管理」的設備資料，審批借用申請並確認歸還；可指定多人，可按住 Ctrl 多選用戶</span></div></div>
+    <table id="<?php echo $uid; ?>_em_dg" toolbar="#<?php echo $uid; ?>_em_tb"></table>
+</div>
 <div title="自定義封面">
     <div id="<?php echo $uid; ?>_ct_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
         <a class="easyui-linkbutton" icon="icon-add" plain="true" data-ct="add">新增模板</a>
@@ -165,6 +173,22 @@ $(function(){
         PM.form({title: '設置上傳附件大小（' + rows.length + ' 個用戶）', width: 460, url: 'api/panel.php?act=upload_user', extra: {ids: ids},
             data: {mb: rows.length === 1 && rows[0].upload_mb !== null ? rows[0].upload_mb : ''},
             fields: [{name: 'mb', label: '附件大小(MB)', hint: '0 為無限制；留空則跟隨默認'}], onOk: function(){ PM.reload(up); }});
+    });
+    var em = U + '_em_dg';
+    PM.grid(em, {url: 'api/panel.php?act=equip_mgr_list', pagination: false, singleSelect: false, columns: [[
+        {field: 'ck', checkbox: true},
+        {field: 'username', title: '用戶名', width: 120},
+        {field: 'real_name', title: '姓名', width: 120},
+        {field: 'role_name', title: '角色', width: 120},
+        {field: 'status', title: '帳號狀態', width: 80, align: 'center', formatter: function(v){ return v == 1 ? '啟用' : '<span style="color:#999">停用</span>'; }},
+        {field: 'is_mgr', title: '設備管理人', width: 100, align: 'center', formatter: function(v){ return v == 1 ? '<b style="color:#1a7f37">是</b>' : '<span style="color:#999">否</span>'; }}
+    ]]});
+    $(U + '_tabs').on('click', 'a[data-em]', function(){
+        var a = $(this).data('em');
+        if (a === 'reload') return PM.reload(em);
+        var rows = $(em).datagrid('getSelections');
+        if (!rows.length) return PM.alert('請先勾選用戶');
+        PM.post('api/panel.php?act=equip_mgr_set', {ids: $.map(rows, function(r){ return r.id; }).join(','), on: a === 'on' ? 1 : 0}, function(){ PM.reload(em); });
     });
     var ct = U + '_ct_dg', CT = {types: {}, field_types: {}};
     PM.grid(ct, {url: 'api/panel.php?act=tpl_list', pagination: false, columns: [[

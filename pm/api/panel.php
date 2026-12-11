@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../inc/config.php';
 require_once __DIR__ . '/../inc/files.php';
 $act = param('act');
-api_guard(true, !in_array($act, array('header_list', 'upload_list', 'tpl_list'), true));
+api_guard(true, !in_array($act, array('header_list', 'upload_list', 'tpl_list', 'equip_mgr_list'), true));
 if ($act === 'header_list') {
     $rows = array(array('id' => 0, 'code' => '', 'name' => '默認頁眉（未單獨設置頁眉的項目使用）'));
     foreach (db_rows('SELECT id, code, name FROM pm_projects ORDER BY id') as $p) $rows[] = $p;
@@ -91,6 +91,26 @@ function upload_mb_param($name) {
     if ($v === '') return null;
     if (!preg_match('/^\d{1,6}$/', $v)) fail('附件大小須為 0 或正整數（MB）');
     return (int)$v;
+}
+
+if ($act === 'equip_mgr_list') {
+    $mgrs = equip_managers();
+    $rows = db_rows("SELECT u.id, u.username, u.real_name, u.status, r.name AS role_name FROM pm_users u LEFT JOIN pm_roles r ON r.id = u.role_id ORDER BY u.id");
+    foreach ($rows as &$r) $r['is_mgr'] = in_array((int)$r['id'], $mgrs, true) ? 1 : 0;
+    unset($r);
+    json_out(array('total' => count($rows), 'rows' => $rows));
+}
+
+if ($act === 'equip_mgr_set') {
+    $ids = array_values(array_filter(array_map('intval', explode(',', param('ids')))));
+    if (!$ids) fail('請選擇用戶');
+    $ids = array_map('intval', array_column(db_rows('SELECT id FROM pm_users WHERE id IN (' . implode(',', $ids) . ')'), 'id'));
+    $cur = equip_managers();
+    $cur = param('on') === '1' ? array_values(array_unique(array_merge($cur, $ids))) : array_values(array_diff($cur, $ids));
+    $v = implode(',', $cur);
+    if (strlen($v) > 255) fail('設備管理人過多');
+    db_q("REPLACE INTO pm_meta (k, v) VALUES ('equip_managers', ?)", array($v));
+    ok('保存成功');
 }
 
 if ($act === 'upload_default') {

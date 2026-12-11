@@ -9,6 +9,15 @@ $apprs = db_rows(
      FROM pm_apprs a JOIN pm_appr_steps s ON s.appr_id = a.id LEFT JOIN pm_users u ON u.id = a.user_id
      WHERE a.status = ? AND s.status = ? AND s.user_id = ? ORDER BY a.id DESC LIMIT 50", array(DOC_PENDING, STEP_CURRENT, $user['id']));
 $types = array('inquiry' => '詢價審批', 'expense' => '費用審批', 'matter' => '事項審批');
+// 設備管理：設備管理人待處理的申請 / 歸還，使用人收到的處理結果
+$equips = array();
+if (menu_on('equip')) {
+    $eqMgr = is_equip_mgr($user['id']);
+    $equips = db_rows("SELECT l.id, l.status, l.qty, l.apply_at, l.approve_note, l.confirm_note, e.code, e.name, COALESCE(NULLIF(u.real_name, ''), u.username) AS user_name
+        FROM pm_equip_loans l JOIN pm_equip e ON e.id = l.equip_id LEFT JOIN pm_users u ON u.id = l.user_id
+        WHERE " . ($eqMgr ? 'l.status IN (0, 3) OR ' : '') . "(l.user_id = ? AND l.notify = 1) ORDER BY l.id DESC LIMIT 50", array($user['id']));
+}
+$eqText = array(0 => '借用申請待審批', 1 => '已同意借出', 2 => '申請被拒絕', 3 => '歸還待確認', 4 => '已確認歸還');
 ?>
 <div class="easyui-layout" fit="true" border="false">
     <div region="north" border="false" style="height:230px;padding:6px;overflow:auto;" split="true">
@@ -28,6 +37,19 @@ $types = array('inquiry' => '詢價審批', 'expense' => '費用審批', 'matter
         <?php if ($admin && ($regN = (int)db_val('SELECT COUNT(*) FROM pm_users WHERE reg_state = 1 AND status = 0'))): ?>
         <div class="pm-box" style="padding:0 0 6px 0;"><h4>待審核的用戶注冊（<?php echo $regN; ?>）</h4>
         <div style="padding:2px 10px;">有 <?php echo $regN; ?> 個用戶注冊申請等待審核，請到「系統管理 → 注冊管理」處理。</div></div>
+        <?php endif; ?>
+        <?php if ($equips): ?>
+        <div class="pm-box" style="padding:0 0 6px 0;"><h4>設備借用（<?php echo count($equips); ?>）</h4>
+        <table class="table table-bordered table-condensed table-striped" style="margin:0;">
+            <thead><tr><th width="150">設備</th><th width="70">數量</th><th width="120">申請人</th><th width="130">事項</th><th>意見</th><th width="160">申請時間</th><th width="60">操作</th></tr></thead>
+            <tbody>
+            <?php foreach ($equips as $q): $qs = (int)$q['status']; ?>
+            <tr><td><?php echo h(trim($q['code'] . ' ' . $q['name'])); ?></td><td><?php echo (int)$q['qty']; ?></td><td><?php echo h($q['user_name']); ?></td>
+                <td><?php echo h(isset($eqText[$qs]) ? $eqText[$qs] : ''); ?></td><td><?php echo h($qs === 4 || $qs === 1 && $q['confirm_note'] !== '' ? $q['confirm_note'] : $q['approve_note']); ?></td><td><?php echo h($q['apply_at']); ?></td>
+                <td><a href="javascript:void(0)" onclick="navTab.addTab('設備管理', 'page.php?name=equip', 'equip', false);">查看</a></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
         <?php endif; ?>
         <div class="pm-box" style="padding:0;"><h4>待審批內部審批（<?php echo count($apprs); ?>）</h4>
         <table class="table table-bordered table-condensed table-striped" style="margin:0;">

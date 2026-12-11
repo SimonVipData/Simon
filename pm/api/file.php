@@ -42,6 +42,8 @@ if ($f) {
     } elseif ($m === 'inq_vendor') {
         $ip = db_val('SELECT i.project_id FROM pm_inq_vendor v JOIN pm_inq_ver r ON r.id = v.ver_id JOIN pm_inq i ON i.id = r.inq_id WHERE v.id = ?', array($rid));
         $allow = menu_on('quote') && $ip !== null && can_see_project($ip);
+    } elseif ($m === 'equip') {
+        $allow = menu_on('equip') && (bool)db_val('SELECT 1 FROM pm_equip WHERE id = ?', array($rid));
     } elseif ($m === 'cover_header') {
         // 項目文件封面頁眉圖片：ref_id 為工程 ID，0 為默認頁眉
         $allow = $rid === 0 || can_see_project($rid);
