@@ -29,7 +29,7 @@ foreach ($qmAll as $pg => $c) $qmList[] = array('page' => $pg, 'title' => $c['ti
         <div class="pm-logo"><?php echo APP_NAME; ?></div>
         <div style="padding-top:2px;background-color: #F9F9F9;height: 100%">
             <div style="float: right;">
-                <a href="javascript:void(0);" class="easyui-menubutton" menu="#layout_north_gryhMenu" iconCls="ui-icon-cog">當前用戶：<?php echo h($user['username']); ?>（<?php echo h($user['role_name']); ?>）</a>
+                <a href="javascript:void(0);" id="pm_user_btn" data-short="<?php echo h($user['username']); ?>" class="easyui-menubutton" menu="#layout_north_gryhMenu" iconCls="ui-icon-cog">當前用戶：<?php echo h($user['username']); ?>（<?php echo h($user['role_name']); ?>）</a>
             </div>
             <div id="layout_north_gryhMenu" style="width:150px;display:none;">
                 <div iconCls="ui-icon-lock" onclick="PM.lock()">鎖定界面</div>

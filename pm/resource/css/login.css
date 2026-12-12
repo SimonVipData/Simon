@@ -30,3 +30,4 @@ body{margin:0;padding:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;b
 .form-row{display:flex;gap:12px;}
 .form-row .form-item{flex:1;min-width:0;}
 .login-wrap.tall{height:auto;min-height:100vh;padding:20px 0;box-sizing:border-box;}
+@media (max-width:480px){.login-wrap{align-items:flex-start;padding-top:8vh;box-sizing:border-box;}.login-box,.login-box.wide{width:92%;padding:28px 20px 22px;}.login-title{font-size:22px;}.login-sub{font-size:14px;}.form-item label{font-size:15px;}.form-item input,.form-item select{height:44px;font-size:16px;}.captcha-row img{height:44px;}.login-btn{height:46px;font-size:18px;}.login-lang{margin:-14px -6px 10px 0;font-size:14px;}.form-row{display:block;}}

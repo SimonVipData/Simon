@@ -55,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="zh-Hant">
 <head>
     <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
     <title><?php echo APP_NAME; ?></title>
     <link href="favicon.ico" rel="SHORTCUT ICON"/>
     <link rel="manifest" href="manifest.json"/>

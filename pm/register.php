@@ -115,6 +115,7 @@ function reg_label($k, $mode) {
 <html lang="zh-Hant">
 <head>
     <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
     <title>用戶注冊 - <?php echo APP_NAME; ?></title>
     <link href="favicon.ico" rel="SHORTCUT ICON"/>
     <link href="resource/css/login.css" rel="stylesheet" type="text/css"/>

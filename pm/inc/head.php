@@ -1,4 +1,5 @@
 <title><?php echo APP_NAME; ?></title>
+<script type="text/javascript">(function(){var s=Math.min(screen.width,screen.height),ua=navigator.userAgent,p=(s<600&&/Mobi|Android|iPhone|iPod|PMApp/i.test(ua))||s<480,v='';try{v=localStorage.getItem('pm_view')||'';}catch(e){}var d=document.documentElement;if(p)d.className+=' pm-phone';if(p&&v!=='pc'){d.className+=' pm-mobile';document.write('<meta name="viewport" content="width=device-width,initial-scale=1"/>');}})();</script>
 <link href="favicon.ico" rel="SHORTCUT ICON"/>
 <link rel="manifest" href="manifest.json"/>
 <link rel="apple-touch-icon" href="resource/images/app/apple-touch-icon.png"/>
@@ -42,5 +43,7 @@
 <script type="text/javascript" charset="utf-8" src="resource/js/pm.holiday.js?v=<?php echo @filemtime(__DIR__ . '/../resource/js/pm.holiday.js'); ?>"></script>
 <script type="text/javascript" charset="utf-8" src="resource/js/pm.gantt.js?v=<?php echo @filemtime(__DIR__ . '/../resource/js/pm.gantt.js'); ?>"></script>
 <link rel="stylesheet" href="resource/css/pm.gantt.css?v=<?php echo @filemtime(__DIR__ . '/../resource/css/pm.gantt.css'); ?>" type="text/css"/>
+<link rel="stylesheet" href="resource/css/pm.mobile.css?v=<?php echo @filemtime(__DIR__ . '/../resource/css/pm.mobile.css'); ?>" type="text/css"/>
+<script type="text/javascript" src="resource/js/pm.mobile.js?v=<?php echo @filemtime(__DIR__ . '/../resource/js/pm.mobile.js'); ?>"></script>
 <?php echo lang_script(); ?>
 <script type="text/javascript" charset="utf-8" src="resource/js/pm.lang.js?v=<?php echo @filemtime(__DIR__ . '/../resource/js/pm.lang.js'); ?>"></script>

@@ -1,0 +1,37 @@
+/* 手機排版（html.pm-mobile） */
+.pm-mobile body,.pm-mobile .panel-body,.pm-mobile .ul-menu a,.pm-mobile .accordion .panel-title,.pm-mobile .tree-title,.pm-mobile .menu-text,.pm-mobile td,.pm-mobile th{font-size:14px;}
+.pm-mobile .panel-title{font-size:14px;height:20px;line-height:20px;}
+.pm-mobile .panel-header{padding:4px 5px;}
+.pm-mobile .panel-tool{margin-top:-8px;}
+.pm-mobile .tabs-title{font-size:14px;}
+.pm-mobile .l-btn-text{font-size:14px;}
+.pm-mobile .datagrid-cell,.pm-mobile .datagrid-cell-group,.pm-mobile .datagrid-header-rownumber,.pm-mobile .datagrid-cell-rownumber{font-size:14px;height:auto;min-height:26px;line-height:26px;}
+.pm-mobile .datagrid-header .datagrid-cell span{font-size:14px;}
+.pm-mobile .datagrid-toolbar{padding:3px 2px;}
+.pm-mobile .datagrid-toolbar input,.pm-mobile .datagrid-toolbar select{max-width:150px;}
+.pm-mobile .pagination td{font-size:13px;}
+.pm-mobile .pagination .pagination-num{width:2.5em;}
+.pm-mobile input[type=text],.pm-mobile input[type=password],.pm-mobile input[type=number],.pm-mobile input[type=date],.pm-mobile input[type=search],.pm-mobile select,.pm-mobile textarea{font-size:16px;}
+.pm-mobile .datagrid-editable-input,.pm-mobile .datagrid-row input{font-size:14px;}
+.pm-mobile .ul-menu>li>a,.pm-mobile .ul-submenu>li>a{line-height:36px;height:36px;}
+.pm-mobile .messager-body{font-size:14px;}
+/* 頂部 */
+.pm-mobile .pm-logo{font-size:15px;letter-spacing:0;margin-left:4px;text-shadow:none;}
+.pm-mobile #div_top_2 #clock,.pm-mobile #pm_weather{display:none;}
+.pm-mobile #div_top_2>div:last-child{display:none;}
+.pm-mobile #layout_north_gryhMenu+div,.pm-mobile .m-btn .l-btn-text{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 彈窗表單：上下排列 */
+.pm-mobile .window{max-width:100vw;}
+.pm-mobile .pm-form table,.pm-mobile .pm-form tbody,.pm-mobile .pm-form tr,.pm-mobile .pm-form td{display:block;width:100%;box-sizing:border-box;}
+.pm-mobile .pm-form td.pm-form-label{text-align:left;line-height:20px;padding:6px 0 2px 0;width:auto;white-space:normal;}
+.pm-mobile .pm-form td.pm-form-field{padding:0 0 4px 0;}
+.pm-mobile .pm-form-field input[type=text],.pm-mobile .pm-form-field input[type=password],.pm-mobile .pm-form-field input[type=number],.pm-mobile .pm-form-field input[type=date],.pm-mobile .pm-form-field select,.pm-mobile .pm-form-field textarea{max-width:none;font-size:16px;}
+.pm-mobile .pm-form-field input[type=text],.pm-mobile .pm-form-field input[type=password],.pm-mobile .pm-form-field input[type=number],.pm-mobile .pm-form-field input[type=date],.pm-mobile .pm-form-field select{height:36px;}
+.pm-mobile .pm-detail th{width:80px;white-space:normal;}
+.pm-mobile .dialog-button{padding:6px;}
+.pm-mobile .dialog-button .l-btn{margin:2px 4px;}
+.pm-mobile .layout-expand .panel-body{cursor:pointer;}
+.pm-view-switch{position:fixed;right:6px;bottom:34px;z-index:99999;background:#1F5EA8;color:#fff!important;font-size:16px;padding:8px 14px;border-radius:18px;opacity:.85;text-decoration:none;}
+.pm-mobile #div_top_2>div:nth-child(n+4){display:none;}
+.pm-mobile .table th,.pm-mobile .table td{white-space:nowrap;}
+.pm-mobile #pm_user_btn .l-btn-text{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
