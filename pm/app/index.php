@@ -62,7 +62,7 @@ code{background:#f3f6fa;padding:1px 4px;border-radius:3px;}
   </div></div>
 
   <div class="box<?php echo $dev === 'ios' ? ' hl' : ''; ?>" id="ios"><h3>iPhone 安裝方法（測試版，無需 App Store）</h3><div class="in">
-    <div>因暫未申請蘋果開發者帳號，App 未上架 App Store。iPhone 請用以下方法安裝「網頁 App」，裝好後有桌面圖標、全屏打開，無需 Apple ID、不會過期。</div>
+    <div>因暫未申請蘋果開發者帳號，App 未上架 App Store。iPhone 有兩種安裝方法。<b>方法一（推薦）：網頁 App</b>，裝好後有桌面圖標、全屏打開，無需 Apple ID、不會過期。</div>
     <ol>
       <li>必須用 iPhone 自帶的 <b>Safari 瀏覽器</b>（微信內打開請按右上角「…」→「在 Safari 中打開」），按下方「打開系統登入頁」，或直接輸入 <code>https://smopro.net/pm/</code>。</li>
       <li>在登入頁按 Safari 底部中間的「分享」按鈕（方框加向上箭頭）。</li>
@@ -73,13 +73,15 @@ code{background:#f3f6fa;padding:1px 4px;border-radius:3px;}
     <div style="margin-top:6px"><a class="btn" href="../index.php">打開系統登入頁</a></div>
     <div class="tip">提示：請在登入頁（不是本下載頁）按「加入主畫面」，否則圖標打開的是本頁。刪除方法：長按桌面圖標 →「移除 App」。</div>
 <?php if ($ipa): ?>
-    <div style="margin-top:10px"><b>IPA 測試版（自簽安裝，需要 Windows 電腦）</b></div>
+    <div style="margin-top:12px"><b>方法二：IPA 測試版（原生 App，需要 Windows 電腦和免費 Apple ID）</b></div>
     <ol>
-      <li>在電腦安裝 iTunes（蘋果官網版）和 Sideloadly（sideloadly.io）。</li>
+      <li>在電腦安裝蘋果官網版 iTunes 和 iCloud（不要用 Microsoft Store 版），再安裝 Sideloadly（https://sideloadly.io）。</li>
       <li>電腦下載 <a href="pm-app.ipa">pm-app.ipa</a>，用數據線連接 iPhone，在 iPhone 上按「信任此電腦」。</li>
-      <li>打開 Sideloadly，把 IPA 拖入窗口，填入您的 Apple ID（免費帳號即可），按 Start，按提示輸入密碼。</li>
-      <li>iPhone：設置 → 一般 → VPN 與裝置管理 → 選您的 Apple ID →「信任」。iOS 16 以上還要開啟：設置 → 私隱與安全性 → 開發者模式，重啟後確認。</li>
-      <li>免費 Apple ID 簽名 7 天後失效，到期後重複第 3 步重新簽名即可（資料不丟失）。</li>
+      <li>打開 Sideloadly：把 pm-app.ipa 拖入窗口，Apple account 填您的 Apple ID（免費帳號即可），按「Start」，按提示輸入 Apple ID 密碼（開了雙重認證要輸入驗證碼）。</li>
+      <li>iPhone：設定 → 一般 → VPN 與裝置管理 → 選您的 Apple ID →「信任」。</li>
+      <li>iOS 16 或以上：設定 → 私隱與安全性 → 開發者模式 → 開啟，按提示重新啟動後再確認「開啟」。</li>
+      <li>桌面點「澳門工程管理」打開，輸入帳號密碼登入。</li>
+      <li>免費 Apple ID 的簽名 <b>7 天後失效</b>（打開會閃退）。到期前後用電腦再做一次第 3 步即可，資料不會丟失。免費 Apple ID 最多同時安裝 3 個自簽 App。</li>
     </ol>
 <?php endif; ?>
   </div></div>
