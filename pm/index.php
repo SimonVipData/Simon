@@ -57,6 +57,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8"/>
     <title><?php echo APP_NAME; ?></title>
     <link href="favicon.ico" rel="SHORTCUT ICON"/>
+    <link rel="manifest" href="manifest.json"/>
+    <link rel="apple-touch-icon" href="resource/images/app/apple-touch-icon.png"/>
+    <meta name="apple-mobile-web-app-capable" content="yes"/>
+    <meta name="mobile-web-app-capable" content="yes"/>
+    <meta name="apple-mobile-web-app-title" content="澳門工程管理"/>
+    <meta name="theme-color" content="#1F5EA8"/>
     <link href="resource/css/login.css" rel="stylesheet" type="text/css"/>
 </head>
 <body>

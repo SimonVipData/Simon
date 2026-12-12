@@ -1,5 +1,11 @@
 <title><?php echo APP_NAME; ?></title>
 <link href="favicon.ico" rel="SHORTCUT ICON"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="resource/images/app/apple-touch-icon.png"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="澳門工程管理"/>
+<meta name="theme-color" content="#1F5EA8"/>
 <script type="text/javascript">appWebRoot = '';</script>
 <link href="resource/js/bootstrap/css/bootstrap.css" rel="stylesheet" media="screen"/>
 <link rel="stylesheet" href="resource/css/main.css" type="text/css"/>
