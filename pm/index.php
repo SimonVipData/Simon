@@ -45,7 +45,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['pm_uid'] = (int)$u['id'];
             unset($_SESSION['pm_csrf']);
             db_q('UPDATE pm_users SET last_login = ?, credit_at = ?, active_at = ? WHERE id = ?', array(now(), now(), now(), $u['id']));
-            header('Location: main.php');
+            // 未登錄時打開的分享鏈接：登錄後繼續打開
+            $next = isset($_SESSION['pm_next']) ? (string)$_SESSION['pm_next'] : '';
+            unset($_SESSION['pm_next']);
+            header('Location: ' . (preg_match('/^main\.php\?forum=\d+$/', $next) ? $next : 'main.php'));
             exit;
         }
     }
@@ -56,13 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width,initial-scale=1"/>
-    <title><?php echo APP_NAME; ?></title>
+    <title><?php echo h(site_name()); ?></title>
     <link href="favicon.ico" rel="SHORTCUT ICON"/>
-    <link rel="manifest" href="manifest.json"/>
+    <link rel="manifest" href="manifest.php"/>
     <link rel="apple-touch-icon" href="resource/images/app/apple-touch-icon.png"/>
     <meta name="apple-mobile-web-app-capable" content="yes"/>
     <meta name="mobile-web-app-capable" content="yes"/>
-    <meta name="apple-mobile-web-app-title" content="澳門工程管理"/>
+    <meta name="apple-mobile-web-app-title" content="<?php echo h(site_short_name()); ?>"/>
     <meta name="theme-color" content="#1F5EA8"/>
     <link href="resource/css/login.css" rel="stylesheet" type="text/css"/>
 </head>
@@ -70,8 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="login-wrap">
     <div class="login-box">
         <div class="login-lang" id="pm_lang_btn"></div>
-        <div class="login-title"><?php echo APP_NAME; ?></div>
-        <div class="login-sub">工程文件協作與審批平臺</div>
+        <?php if ($lg = site_logo_url()): ?><img class="login-logo" src="<?php echo h($lg); ?>" alt=""/><?php endif; ?>
+        <div class="login-title"><?php echo h(site_name()); ?></div>
+        <?php if (site_sub() !== ''): ?><div class="login-sub"><?php echo h(site_sub()); ?></div><?php endif; ?>
         <?php if ($error !== ''): ?><div class="login-error"><?php echo h($error); ?></div><?php endif; ?>
         <form method="post" action="index.php" autocomplete="off">
             <div class="form-item">
@@ -92,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button type="submit" class="login-btn">登錄</button>
         </form>
         <?php if ($regOn): ?><div class="login-link">還沒有帳號？<a href="register.php">立即注冊</a></div><?php endif; ?>
-        <div class="login-footer"><?php echo APP_COPYRIGHT; ?></div>
+        <div class="login-footer"><?php echo h(site_copyright()); ?></div>
     </div>
 </div>
 <?php echo lang_script(); ?>

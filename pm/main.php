@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/inc/config.php';
 require_once __DIR__ . '/inc/menus.php';
+// 論壇貼子分享鏈接 main.php?forum=ID：未登錄時記下，登錄後繼續打開
+$shareForum = param_int('forum');
+if ($shareForum > 0 && !is_logged_in()) $_SESSION['pm_next'] = 'main.php?forum=' . $shareForum;
 require_login();
 $user = current_user();
 $menus = pm_menus();
@@ -20,13 +23,14 @@ foreach ($qmAll as $pg => $c) $qmList[] = array('page' => $pg, 'title' => $c['ti
     <style>
         #div_top_2 a{text-decoration:none;}
         .pm-logo{float:left;margin-left:10px;font-size:22px;font-weight:bold;color:#1F5FA8;line-height:34px;letter-spacing:2px;text-shadow:1px 1px 0 #fff, 2px 2px 2px rgba(0,0,0,.25);white-space:nowrap;}
+        .pm-logo img{height:30px;max-width:160px;vertical-align:middle;margin:-4px 8px 0 0;}
     </style>
 </head>
 <body>
 <div id="sy_layout" class="easyui-layout" fit="true">
     <!-- 頂部 -->
     <div region="north" border="false" style="height: 38px; padding: 1px; overflow: hidden;">
-        <div class="pm-logo"><?php echo APP_NAME; ?></div>
+        <div class="pm-logo"><?php if ($lg = site_logo_url()): ?><img src="<?php echo h($lg); ?>" alt=""/><?php endif; ?><span class="pm-logo-name"><?php echo h(site_name()); ?></span></div>
         <div style="padding-top:2px;background-color: #F9F9F9;height: 100%">
             <div style="float: right;">
                 <a href="javascript:void(0);" id="pm_user_btn" data-short="<?php echo h($user['username']); ?>" class="easyui-menubutton" menu="#layout_north_gryhMenu" iconCls="ui-icon-cog">當前用戶：<?php echo h($user['username']); ?>（<?php echo h($user['role_name']); ?>）</a>
@@ -109,7 +113,7 @@ foreach ($qmAll as $pg => $c) $qmList[] = array('page' => $pg, 'title' => $c['ti
 
     <!-- 底部 -->
     <div region="south" border="false" style="height:30px;overflow:hidden;">
-        <div id="div_footer"><?php echo APP_COPYRIGHT; ?></div>
+        <div id="div_footer"><?php echo h(site_copyright()); ?></div>
     </div>
 </div>
 
@@ -184,6 +188,10 @@ foreach ($qmAll as $pg => $c) $qmList[] = array('page' => $pg, 'title' => $c['ti
         });
         var $qmHead = $('#nav').accordion('panels')[0].panel('header');
         $qmHead.find('.panel-tool').prepend($qmTool);
+        <?php if ($shareForum > 0 && menu_on('forum')): ?>
+        try { history.replaceState(null, '', 'main.php'); } catch (e) {}
+        setTimeout(function () { PM.dialog('工程論壇', 'page.php?name=forum_thread&id=<?php echo $shareForum; ?>', {width: 900, height: 600}); }, 600);
+        <?php endif; ?>
         <?php if ($qmHome): $hc = $qmAll[$qmHome]; ?>
         setTimeout(function () { navTab.addTab(<?php echo js_json($hc['title']); ?>, 'page.php?name=<?php echo $qmHome; ?>', 'home_<?php echo $hc['rel']; ?>', false); }, 300);
         <?php endif; ?>

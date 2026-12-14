@@ -9,6 +9,14 @@ $me = current_user();
 $uid = (int)$me['id'];
 menu_guard('forum');
 
+if ($act === 'share') {
+    // 貼子分享：需控制面板開啟；鏈接本身不帶權限，打開者仍須登錄並有論壇查看權限
+    if (!forum_can_share($uid)) fail('您沒有貼子分享權限，請聯繫管理員到「控制面板 → 論壇分享」開啟');
+    $t = db_row('SELECT id, title FROM pm_forum_threads WHERE id = ?', array(param_int('id')));
+    if (!$t) fail('主題不存在');
+    ok('', array('id' => (int)$t['id'], 'title' => $t['title'], 'path' => 'main.php?forum=' . (int)$t['id']));
+}
+
 if ($act === 'list') {
     list($limit, $offset) = page_args();
     $where = array('1=1');

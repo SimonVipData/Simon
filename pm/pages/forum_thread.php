@@ -24,7 +24,8 @@ if ($acc['free'] && ($pv > 0 || $pf > 0)) {
 }
 ?>
 <div class="pm-box pm-forum" id="<?php echo $uid; ?>_box">
-    <h4>[<?php echo h($t['board_name']); ?>] <?php echo h($t['title']); ?><?php if ((int)$t['is_locked']): ?> <span style="color:#888;">（已鎖定）</span><?php endif; ?></h4>
+    <h4>[<?php echo h($t['board_name']); ?>] <?php echo h($t['title']); ?><?php if ((int)$t['is_locked']): ?> <span style="color:#888;">（已鎖定）</span><?php endif; ?>
+        <?php if (forum_can_share()): ?><a href="javascript:void(0)" class="easyui-linkbutton pm-forum-share" icon="icon-redo" plain="true" style="float:right;margin-top:-4px;">分享</a><?php endif; ?></h4>
     <div class="pm-post">
         <div class="hd"><b><?php echo h($t['author']); ?></b>（<?php echo h($t['role_name']); ?>）　樓主　<?php echo h($t['created_at']); ?></div>
         <div class="bd">
@@ -71,6 +72,25 @@ $(function(){
                 if (PM.counts && PM.counts.limited) PM.setCredits(res.credits);
                 refresh();
             });
+        });
+    });
+    $(U + '_box').find('.pm-forum-share').click(function(){
+        PM.post('api/forum.php?act=share', {id: id}, function(res){
+            var url = location.href.replace(/[?#].*$/, '').replace(/[^\/]*$/, '') + res.path;
+            var $in = $('<input type="text" readonly="readonly" style="width:100%;box-sizing:border-box;height:30px;"/>').val(url);
+            var $d = $('<div style="padding:12px;"/>').append($('<div style="margin:0 0 6px;"/>').text('貼子：' + res.title)).append($in)
+                .append('<div class="pm-note" style="margin:6px 0 0;">打開鏈接的人須登錄系統，並有「工程論壇」權限才能查看。</div>').appendTo('body');
+            function copy() {
+                $in[0].select();
+                var done = function(){ PM.tip('鏈接已複製'); };
+                if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, function(){ try { document.execCommand('copy'); done(); } catch (e) {} });
+                else { try { document.execCommand('copy'); done(); } catch (e) { PM.alert('請手動複製鏈接'); } }
+            }
+            var btns = [{text: '複製鏈接', iconCls: 'icon-ok', handler: copy}];
+            if (navigator.share) btns.push({text: '分享到其他 App', iconCls: 'icon-redo', handler: function(){ navigator.share({title: res.title, url: url}).catch(function(){}); }});
+            btns.push({text: '關閉', iconCls: 'icon-cancel', handler: function(){ $d.dialog('close'); }});
+            $d.dialog({title: '分享貼子', width: 560, modal: true, buttons: btns, onClose: function(){ $d.dialog('destroy'); }});
+            $in.focus().select();
         });
     });
     $(U + '_box').find('.pm-post-del').click(function(){

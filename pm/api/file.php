@@ -44,6 +44,11 @@ if ($f) {
         $allow = menu_on('quote') && $ip !== null && can_see_project($ip);
     } elseif ($m === 'equip') {
         $allow = menu_on('equip') && (bool)db_val('SELECT 1 FROM pm_equip WHERE id = ?', array($rid));
+    } elseif ($m === 'safety') {
+        $sp = db_row('SELECT project_id, assignee_id FROM pm_safety WHERE id = ?', array($rid));
+        $allow = menu_on('safety') && $sp && (can_see_project($sp['project_id']) || is_safety_officer($sp['project_id']) || (int)$sp['assignee_id'] === (int)$me['id']);
+    } elseif ($m === 'site_logo') {
+        $allow = true;
     } elseif ($m === 'cover_header') {
         // 項目文件封面頁眉圖片：ref_id 為工程 ID，0 為默認頁眉
         $allow = $rid === 0 || can_see_project($rid);

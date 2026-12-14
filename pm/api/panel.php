@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../inc/config.php';
 require_once __DIR__ . '/../inc/files.php';
 $act = param('act');
-api_guard(true, !in_array($act, array('header_list', 'upload_list', 'tpl_list', 'equip_mgr_list'), true));
+api_guard(true, !in_array($act, array('header_list', 'upload_list', 'tpl_list', 'equip_mgr_list', 'site_get', 'fshare_list', 'so_list'), true));
 if ($act === 'header_list') {
     $rows = array(array('id' => 0, 'code' => '', 'name' => '默認頁眉（未單獨設置頁眉的項目使用）'));
     foreach (db_rows('SELECT id, code, name FROM pm_projects ORDER BY id') as $p) $rows[] = $p;
@@ -172,6 +172,113 @@ if ($act === 'tpl_reset') {
     if (!isset(cover_tpl_defaults()[$code])) fail('該模板沒有默認設置');
     cover_tpl_seed($code);
     ok('已恢復默認');
+}
+
+/** 網站名稱 / 副標題 / 首頁 logo */
+function site_out($msg) {
+    site_cfg(true);
+    $c = site_cfg();
+    ok($msg, array('name' => site_name(), 'sub' => site_sub(), 'logo' => site_logo_url(), 'logo_name' => $c['logo'] ? $c['logo']['file_name'] : '',
+        'custom_name' => $c['site_name'] !== null && $c['site_name'] !== '', 'custom_sub' => $c['site_sub'] !== null));
+}
+if ($act === 'site_get') site_out('');
+if ($act === 'site_save') {
+    $name = trim(param('name'));
+    $sub = trim(param('sub'));
+    if ($name === '') fail('請填寫網站名稱');
+    if (mb_strlen($name) > 50) fail('網站名稱不能超過 50 個字');
+    if (mb_strlen($sub) > 100) fail('副標題不能超過 100 個字');
+    db_q("REPLACE INTO pm_meta (k, v) VALUES ('site_name', ?)", array($name === APP_NAME ? '' : $name));
+    if ($sub === SITE_SUB_DEFAULT) db_q("DELETE FROM pm_meta WHERE k = 'site_sub'");
+    else db_q("REPLACE INTO pm_meta (k, v) VALUES ('site_sub', ?)", array($sub));
+    site_out('保存成功');
+}
+if ($act === 'site_reset') {
+    db_q("DELETE FROM pm_meta WHERE k IN ('site_name', 'site_sub')");
+    site_out('已恢復默認名稱');
+}
+if ($act === 'site_logo_upload') {
+    $list = files_collect('f_logo');
+    if (count($list) !== 1) fail('請選擇一張 logo 圖片');
+    $img = $list[0];
+    if (!file_is_image($img['name'])) fail('logo 只能是 JPG、PNG 或 GIF 圖片');
+    if ($img['size'] > 2 * 1024 * 1024) fail('logo 圖片不能超過 2MB');
+    if (!@getimagesize($img['tmp'])) fail('圖片文件無效');
+    $me = current_user();
+    db_tx(function () use ($list, $me) {
+        files_delete('site_logo', 0);
+        files_store($list, 'site_logo', 0, 'logo', (int)$me['id']);
+    });
+    site_out('logo 已上傳');
+}
+if ($act === 'site_logo_delete') {
+    files_delete('site_logo', 0);
+    site_out('logo 已刪除');
+}
+
+/** 論壇貼子分享：按普通用戶開關（默認關閉） */
+if ($act === 'fshare_list') {
+    $on = array();
+    foreach (db_rows("SELECT user_id FROM pm_user_pref WHERE k = 'forum_share' AND v = '1'") as $r) $on[(int)$r['user_id']] = true;
+    $rows = db_rows("SELECT u.id, u.username, u.real_name, u.status, r.name AS role_name FROM pm_users u LEFT JOIN pm_roles r ON r.id = u.role_id
+                     WHERE COALESCE(r.type, 'user') NOT IN ('admin', 'super') ORDER BY u.id");
+    foreach ($rows as &$r) $r['share'] = isset($on[(int)$r['id']]) ? 1 : 0;
+    unset($r);
+    json_out(array('total' => count($rows), 'rows' => $rows));
+}
+if ($act === 'fshare_set') {
+    $ids = array_values(array_filter(array_map('intval', explode(',', param('ids')))));
+    if (!$ids) fail('請選擇用戶');
+    $ids = array_map('intval', array_column(db_rows("SELECT u.id FROM pm_users u LEFT JOIN pm_roles r ON r.id = u.role_id
+        WHERE u.id IN (" . implode(',', $ids) . ") AND COALESCE(r.type, 'user') NOT IN ('admin', 'super')"), 'id'));
+    if (!$ids) fail('請選擇普通用戶');
+    $on = param('on') === '1';
+    db_tx(function () use ($ids, $on) {
+        foreach ($ids as $id) {
+            if ($on) db_q("REPLACE INTO pm_user_pref (user_id, k, v, updated_at) VALUES (?, 'forum_share', '1', ?)", array($id, now()));
+            else db_q("DELETE FROM pm_user_pref WHERE user_id = ? AND k = 'forum_share'", array($id));
+        }
+    });
+    ok($on ? '已開啟貼子分享' : '已關閉貼子分享');
+}
+
+/** 安全管理員：按項目指定用戶為安全主任 / 安全督導員 */
+if ($act === 'so_list') {
+    $roles = safety_roles();
+    $w = array();
+    $args = array();
+    if (($pid = param_int('project_id')) > 0) { $w[] = 'o.project_id = ?'; $args[] = $pid; }
+    $rows = db_rows("SELECT o.project_id, o.user_id, o.role, o.created_at, p.code AS project_code, p.name AS project_name, u.username, u.real_name, u.status, r.name AS role_name
+                     FROM pm_safety_officers o JOIN pm_projects p ON p.id = o.project_id JOIN pm_users u ON u.id = o.user_id LEFT JOIN pm_roles r ON r.id = u.role_id
+                     WHERE " . ($w ? implode(' AND ', $w) : '1=1') . ' ORDER BY p.id, o.role, u.id', $args);
+    foreach ($rows as &$r) $r['role_text'] = isset($roles[(int)$r['role']]) ? $roles[(int)$r['role']] : '';
+    unset($r);
+    json_out(array('ok' => true, 'total' => count($rows), 'rows' => $rows, 'roles' => $roles,
+        'projects' => db_rows('SELECT id, code, name FROM pm_projects ORDER BY id'), 'users' => user_options()));
+}
+if ($act === 'so_save') {
+    $pid = param_int('project_id');
+    if (!db_val('SELECT 1 FROM pm_projects WHERE id = ?', array($pid))) fail('請選擇項目');
+    $role = param_int('role');
+    if (!isset(safety_roles()[$role])) fail('請選擇安全管理員角色');
+    $ids = array_values(array_filter(array_map('intval', explode(',', param('user_ids')))));
+    if (!$ids) fail('請選擇用戶');
+    $ids = array_map('intval', array_column(db_rows('SELECT id FROM pm_users WHERE id IN (' . implode(',', $ids) . ')'), 'id'));
+    db_tx(function () use ($pid, $role, $ids) {
+        foreach ($ids as $id) {
+            db_q('INSERT INTO pm_safety_officers (project_id, user_id, role, created_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE role = VALUES(role)', array($pid, $id, $role, now()));
+        }
+    });
+    ok('保存成功');
+}
+if ($act === 'so_delete') {
+    $n = 0;
+    foreach (array_filter(explode(',', param('keys'))) as $k) {
+        if (!preg_match('/^(\d+)-(\d+)$/', $k, $m)) continue;
+        $n += db_q('DELETE FROM pm_safety_officers WHERE project_id = ? AND user_id = ?', array((int)$m[1], (int)$m[2]))->rowCount();
+    }
+    if (!$n) fail('請選擇要取消的安全管理員');
+    ok('已取消 ' . $n . ' 名安全管理員');
 }
 
 if ($act === 'save') {

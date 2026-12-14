@@ -18,6 +18,14 @@ if (menu_on('equip')) {
         WHERE " . ($eqMgr ? 'l.status IN (0, 3) OR ' : '') . "(l.user_id = ? AND l.notify = 1) ORDER BY l.id DESC LIMIT 50", array($user['id']));
 }
 $eqText = array(0 => '借用申請待審批', 1 => '已同意借出', 2 => '申請被拒絕', 3 => '歸還待確認', 4 => '已確認歸還');
+// 安全整改：指定給我的待整改 / 已確認完成，我負責項目的待確認
+$safety = array();
+if (menu_on('safety')) {
+    $sp = safety_officer_pids($user['id']);
+    $safety = db_rows("SELECT s.id, s.sn, s.title, s.status, s.return_n, s.deadline, s.confirm_note, p.name AS project_name, COALESCE(NULLIF(u.real_name, ''), u.username) AS assignee_name
+        FROM pm_safety s JOIN pm_projects p ON p.id = s.project_id LEFT JOIN pm_users u ON u.id = s.assignee_id
+        WHERE (s.assignee_id = ? AND (s.status = 0 OR s.notify = 1))" . ($sp ? ' OR (s.status = 1 AND s.project_id IN (' . implode(',', $sp) . '))' : '') . " ORDER BY s.id DESC LIMIT 50", array($user['id']));
+}
 ?>
 <div class="easyui-layout" fit="true" border="false">
     <div region="north" border="false" style="height:230px;padding:6px;overflow:auto;" split="true">
@@ -47,6 +55,20 @@ $eqText = array(0 => '借用申請待審批', 1 => '已同意借出', 2 => '申�
             <tr><td><?php echo h(trim($q['code'] . ' ' . $q['name'])); ?></td><td><?php echo (int)$q['qty']; ?></td><td><?php echo h($q['user_name']); ?></td>
                 <td><?php echo h(isset($eqText[$qs]) ? $eqText[$qs] : ''); ?></td><td><?php echo h($qs === 4 || $qs === 1 && $q['confirm_note'] !== '' ? $q['confirm_note'] : $q['approve_note']); ?></td><td><?php echo h($q['apply_at']); ?></td>
                 <td><a href="javascript:void(0)" onclick="navTab.addTab('設備管理', 'page.php?name=equip', 'equip', false);">查看</a></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+        <?php if ($safety): ?>
+        <div class="pm-box" style="padding:0 0 6px 0;"><h4>安全整改（<?php echo count($safety); ?>）</h4>
+        <table class="table table-bordered table-condensed table-striped" style="margin:0;">
+            <thead><tr><th width="130">整改編號</th><th width="150">項目</th><th>整改事項</th><th width="110">整改人員</th><th width="130">事項</th><th width="100">回覆期限</th><th width="60">操作</th></tr></thead>
+            <tbody>
+            <?php foreach ($safety as $q): $qs = (int)$q['status']; $late = $qs < 2 && $q['deadline'] && $q['deadline'] < date('Y-m-d'); ?>
+            <tr><td><?php echo h($q['sn']); ?></td><td><?php echo h($q['project_name']); ?></td><td><?php echo h($q['title']); ?></td><td><?php echo h($q['assignee_name']); ?></td>
+                <td><?php echo $qs === 1 ? '整改已提交，待確認' : ($qs === 2 ? '已確認完成' : ((int)$q['return_n'] ? '被退回，請重新整改' : '請整改並提交')); ?></td>
+                <td<?php echo $late ? ' style="color:#d93025;font-weight:bold;"' : ''; ?>><?php echo h((string)$q['deadline']); ?></td>
+                <td><a href="javascript:void(0)" onclick="navTab.addTab('安全整改', 'page.php?name=safety', 'safety', false);">查看</a></td></tr>
             <?php endforeach; ?>
             </tbody>
         </table></div>

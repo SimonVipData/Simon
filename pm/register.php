@@ -116,7 +116,7 @@ function reg_label($k, $mode) {
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width,initial-scale=1"/>
-    <title>用戶注冊 - <?php echo APP_NAME; ?></title>
+    <title>用戶注冊 - <?php echo h(site_name()); ?></title>
     <link href="favicon.ico" rel="SHORTCUT ICON"/>
     <link href="resource/css/login.css" rel="stylesheet" type="text/css"/>
 </head>
@@ -124,7 +124,8 @@ function reg_label($k, $mode) {
 <div class="login-wrap tall">
     <div class="login-box wide">
         <div class="login-lang" id="pm_lang_btn"></div>
-        <div class="login-title"><?php echo APP_NAME; ?></div>
+        <?php if ($lg = site_logo_url()): ?><img class="login-logo" src="<?php echo h($lg); ?>" alt=""/><?php endif; ?>
+        <div class="login-title"><?php echo h(site_name()); ?></div>
         <div class="login-sub">用戶注冊</div>
         <?php if (!$set['enabled']): ?>
         <div class="login-error">用戶注冊功能未開放，請聯繫管理員開通帳號。</div>
@@ -174,7 +175,7 @@ function reg_label($k, $mode) {
         </form>
         <?php endif; ?>
         <div class="login-link"><?php echo $done !== '' ? '' : '已有帳號？'; ?><a href="index.php">返回登錄</a></div>
-        <div class="login-footer"><?php echo APP_COPYRIGHT; ?></div>
+        <div class="login-footer"><?php echo h(site_copyright()); ?></div>
     </div>
 </div>
 <script type="text/javascript">

@@ -23,6 +23,13 @@ function pm_counts($me) {
         if (is_equip_mgr($uid)) $c['equip'] += (int)db_val('SELECT COUNT(*) FROM pm_equip_loans WHERE status IN (0, 3)');
         $c['equip'] += (int)db_val('SELECT COUNT(*) FROM pm_equip_loans WHERE user_id = ? AND notify = 1', array($uid));
     }
+    // 安全整改：指定人員待整改 / 已確認完成的結果，安全管理員待確認
+    $c['safety'] = 0;
+    if (menu_on('safety')) {
+        $c['safety'] += (int)db_val('SELECT COUNT(*) FROM pm_safety WHERE assignee_id = ? AND (status = 0 OR notify = 1)', array($uid));
+        $sp = safety_officer_pids($uid);
+        if ($sp) $c['safety'] += (int)db_val('SELECT COUNT(*) FROM pm_safety WHERE status = 1 AND project_id IN (' . implode(',', $sp) . ')');
+    }
     $c['total'] = array_sum($c);
     return $c;
 }

@@ -35,3 +35,4 @@
 .pm-mobile #div_top_2>div:nth-child(n+4){display:none;}
 .pm-mobile .table th,.pm-mobile .table td{white-space:nowrap;}
 .pm-mobile #pm_user_btn .l-btn-text{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pm-mobile .pm-logo img{height:24px;max-width:90px;margin:-3px 4px 0 0;}

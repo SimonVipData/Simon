@@ -13,6 +13,7 @@ $menuGroups = array(
     '內部審批' => array('appr_inquiry', 'appr_expense', 'appr_matter'),
     '網盤資料' => array('disk_personal', 'disk_share', 'disk_company'),
     '工程輔助' => array('weather', 'split'),
+    '安全管理' => array('safety'),
     '工程論壇' => array('forum'),
 );
 $menuNames = panel_menu_defs();
@@ -31,6 +32,21 @@ if ($rest) $menuGroups['其他'] = $rest;
         <tr><th></th><td><a class="easyui-linkbutton pm-panel-save" icon="icon-ok">保存設置</a></td></tr>
     </table>
 </form>
+</div>
+<div title="網站名稱" style="overflow:auto;">
+<div class="pm-box" id="<?php echo $uid; ?>_site">
+    <h4>網站名稱與首頁 logo <span class="pm-note" style="font-weight:normal;margin-left:10px;">顯示在登錄頁、注冊頁、系統左上角、瀏覽器標題和「加入主畫面」的名稱。</span></h4>
+    <table class="pm-detail" style="max-width:860px;">
+        <tr><th>網站名稱</th><td><input type="text" name="name" maxlength="50" style="width:420px;"/><div class="pm-note" style="margin:4px 0 0 0;">默認：<?php echo h(APP_NAME); ?>（最多 50 字）</div></td></tr>
+        <tr><th>副標題</th><td><input type="text" name="sub" maxlength="100" style="width:420px;"/><div class="pm-note" style="margin:4px 0 0 0;">默認：<?php echo h(SITE_SUB_DEFAULT); ?>（顯示在登錄頁名稱下方，留空則不顯示；最多 100 字）</div></td></tr>
+        <tr><th></th><td><a class="easyui-linkbutton" icon="icon-ok" data-site="save">保存名稱</a>
+            <a class="easyui-linkbutton" icon="icon-undo" plain="true" data-site="reset">恢復默認名稱</a></td></tr>
+        <tr><th>首頁 logo</th><td><div class="pm-site-logo" style="margin:0 0 6px 0;"></div>
+            <a class="easyui-linkbutton" icon="icon-add" plain="true" data-site="up">上傳 / 更換 logo</a>
+            <a class="easyui-linkbutton" icon="icon-remove" plain="true" data-site="del">刪除 logo</a>
+            <div class="pm-note" style="margin:4px 0 0 0;">JPG / PNG / GIF，不超過 2MB；建議透明背景 PNG，高度約 120 像素。顯示在登錄頁名稱上方和系統左上角名稱左側；刪除後只顯示文字。</div></td></tr>
+    </table>
+</div>
 </div>
 <div title="用戶權限" style="overflow:auto;">
 <form class="pm-box pm-panel-form" onsubmit="return false;">
@@ -111,6 +127,24 @@ if ($rest) $menuGroups['其他'] = $rest;
     </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">設備管理人負責維護「工程實務 → 設備管理」的設備資料，審批借用申請並確認歸還；可指定多人，可按住 Ctrl 多選用戶</span></div></div>
     <table id="<?php echo $uid; ?>_em_dg" toolbar="#<?php echo $uid; ?>_em_tb"></table>
 </div>
+<div title="論壇分享">
+    <div id="<?php echo $uid; ?>_fs_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
+        <a class="easyui-linkbutton" icon="icon-ok" plain="true" data-fs="on">開啟貼子分享</a>
+        <a class="easyui-linkbutton" icon="icon-cancel" plain="true" data-fs="off">關閉貼子分享</a>
+        <a class="easyui-linkbutton" icon="icon-reload" plain="true" data-fs="reload">刷新</a>
+    </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">開啟後，該用戶在「工程論壇」貼子頁可按「分享」複製貼子鏈接；打開鏈接的人須登錄並有論壇權限才能查看。默認關閉，管理員始終可分享；可按住 Ctrl 多選用戶</span></div></div>
+    <table id="<?php echo $uid; ?>_fs_dg" toolbar="#<?php echo $uid; ?>_fs_tb"></table>
+</div>
+<div title="安全管理員">
+    <div id="<?php echo $uid; ?>_so_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
+        <span style="margin:0 4px;">項目：</span><select class="pm-so-proj" style="width:220px;"><option value="">全部項目</option></select>
+        <a class="easyui-linkbutton" icon="icon-add" plain="true" data-so="add">指定安全管理員</a>
+        <a class="easyui-linkbutton" icon="icon-edit" plain="true" data-so="role">修改角色</a>
+        <a class="easyui-linkbutton" icon="icon-remove" plain="true" data-so="del">取消</a>
+        <a class="easyui-linkbutton" icon="icon-reload" plain="true" data-so="reload">刷新</a>
+    </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">安全主任、安全督導員可在「安全管理 → 安全整改」對所負責的項目發出整改單並確認整改結果；每個項目可指定多人</span></div></div>
+    <table id="<?php echo $uid; ?>_so_dg" toolbar="#<?php echo $uid; ?>_so_tb"></table>
+</div>
 <div title="自定義封面">
     <div id="<?php echo $uid; ?>_ct_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
         <a class="easyui-linkbutton" icon="icon-add" plain="true" data-ct="add">新增模板</a>
@@ -189,6 +223,93 @@ $(function(){
         var rows = $(em).datagrid('getSelections');
         if (!rows.length) return PM.alert('請先勾選用戶');
         PM.post('api/panel.php?act=equip_mgr_set', {ids: $.map(rows, function(r){ return r.id; }).join(','), on: a === 'on' ? 1 : 0}, function(){ PM.reload(em); });
+    });
+    var site = $(U + '_site');
+    function siteShow(d) {
+        site.find('input[name=name]').val(d.name);
+        site.find('input[name=sub]').val(d.sub);
+        site.find('.pm-site-logo').html(d.logo ? '<img src="' + PM.esc(d.logo) + '" style="max-height:90px;max-width:300px;border:1px solid #ddd;padding:4px;background:#fff;"/> <span style="color:#888;">' + PM.esc(d.logo_name) + '</span>' : '<span style="color:#999">未上傳（只顯示文字）</span>');
+        var $top = $(window.top.document).find('.pm-logo');
+        if ($top.length) {
+            $top.find('.pm-logo-name').text(d.name);
+            $top.find('img').remove();
+            if (d.logo) $top.prepend($('<img alt=""/>').attr('src', d.logo));
+            window.top.document.title = d.name;
+        }
+    }
+    PM.post('api/panel.php?act=site_get', {}, siteShow);
+    site.on('click', 'a[data-site]', function(){
+        var a = $(this).data('site');
+        if (a === 'save') return PM.post('api/panel.php?act=site_save', {name: $.trim(site.find('input[name=name]').val()), sub: $.trim(site.find('input[name=sub]').val())}, siteShow);
+        if (a === 'reset') return PM.confirm('確定把網站名稱和副標題恢復為默認嗎？', function(){ PM.post('api/panel.php?act=site_reset', {}, siteShow); });
+        if (a === 'del') return PM.confirm('確定刪除首頁 logo 嗎？', function(){ PM.post('api/panel.php?act=site_logo_delete', {}, siteShow); });
+        PM.form({title: '上傳首頁 logo', width: 560, url: 'api/panel.php?act=site_logo_upload',
+            fields: [{name: 'logo', label: 'logo 圖片', type: 'custom', render: function($el){
+                $('<input type="file" name="f_logo[]" accept=".jpg,.jpeg,.png,.gif"/>').appendTo($el);
+            }, getValue: function(){ return ''; }, hint: 'JPG / PNG / GIF，不超過 2MB，上傳後替換原有 logo'}],
+            onOk: function(res){ siteShow(res); }});
+    });
+    var fs = U + '_fs_dg';
+    PM.grid(fs, {url: 'api/panel.php?act=fshare_list', pagination: false, singleSelect: false, columns: [[
+        {field: 'ck', checkbox: true},
+        {field: 'username', title: '用戶名', width: 120},
+        {field: 'real_name', title: '姓名', width: 120},
+        {field: 'role_name', title: '角色', width: 120},
+        {field: 'status', title: '帳號狀態', width: 80, align: 'center', formatter: function(v){ return v == 1 ? '啟用' : '<span style="color:#999">停用</span>'; }},
+        {field: 'share', title: '貼子分享', width: 100, align: 'center', formatter: function(v){ return v == 1 ? '<b style="color:#1a7f37">開</b>' : '<span style="color:#999">關</span>'; }}
+    ]]});
+    $(U + '_tabs').on('click', 'a[data-fs]', function(){
+        var a = $(this).data('fs');
+        if (a === 'reload') return PM.reload(fs);
+        var rows = $(fs).datagrid('getSelections');
+        if (!rows.length) return PM.alert('請先勾選用戶');
+        PM.post('api/panel.php?act=fshare_set', {ids: $.map(rows, function(r){ return r.id; }).join(','), on: a === 'on' ? 1 : 0}, function(){ PM.reload(fs); });
+    });
+    var so = U + '_so_dg', SO = {roles: {}, projects: [], users: []}, soProj = $(U + '_so_tb .pm-so-proj');
+    function soPText(p) { return (p.code ? p.code + ' ' : '') + p.name; }
+    PM.grid(so, {url: 'api/panel.php?act=so_list', pagination: false, singleSelect: false, columns: [[
+        {field: 'ck', checkbox: true},
+        {field: 'project_name', title: '項目', width: 240, formatter: function(v, r){ return PM.esc(soPText({code: r.project_code, name: v})); }},
+        {field: 'role_text', title: '安全管理員角色', width: 110, align: 'center', formatter: function(v, r){ return '<b style="color:' + (r.role == 1 ? '#1565c0' : '#b26a00') + '">' + PM.esc(v) + '</b>'; }},
+        {field: 'username', title: '用戶名', width: 110},
+        {field: 'real_name', title: '姓名', width: 110},
+        {field: 'role_name', title: '系統角色', width: 110},
+        {field: 'status', title: '帳號狀態', width: 80, align: 'center', formatter: function(v){ return v == 1 ? '啟用' : '<span style="color:#999">停用</span>'; }},
+        {field: 'created_at', title: '指定時間', width: 140, align: 'center'}
+    ]], loadFilter: function(d){
+        if (d && d.roles) {
+            SO = d;
+            if (soProj.find('option').length === 1) $.each(d.projects, function(i, p){ $('<option/>').val(p.id).text(soPText(p)).appendTo(soProj); });
+        }
+        return d;
+    }});
+    soProj.change(function(){ $(so).datagrid('load', {project_id: this.value}); });
+    function soRoleOpts() { return $.map(SO.roles, function(t, k){ return {value: k, text: t}; }); }
+    $(U + '_tabs').on('click', 'a[data-so]', function(){
+        var a = $(this).data('so');
+        if (a === 'reload') return PM.reload(so);
+        if (a === 'add') {
+            if (!SO.projects.length) return PM.alert('請先在「工程信息」建立項目');
+            var up = PM.userPicker(SO.users, []);
+            return PM.form({title: '指定安全管理員', width: 680, url: 'api/panel.php?act=so_save', data: {project_id: soProj.val() || '', role: '1'},
+                fields: [
+                    {name: 'project_id', label: '項目', type: 'select', required: true, options: [{value: '', text: '請選擇項目'}].concat($.map(SO.projects, function(p){ return {value: p.id, text: soPText(p)}; }))},
+                    {name: 'role', label: '角色', type: 'select', options: soRoleOpts()},
+                    {name: 'user_ids', label: '用戶', type: 'custom', render: up.render, getValue: up.getValue, hint: '可多選；已是該項目安全管理員的用戶會改為所選角色'}
+                ], onOk: function(){ PM.reload(so); }});
+        }
+        var rows = $(so).datagrid('getSelections');
+        if (!rows.length) return PM.alert('請先勾選安全管理員');
+        if (a === 'del') return PM.confirm('確定取消所選 ' + rows.length + ' 名安全管理員嗎？已發出的整改單保留。', function(){
+            PM.post('api/panel.php?act=so_delete', {keys: $.map(rows, function(r){ return r.project_id + '-' + r.user_id; }).join(',')}, function(){ PM.reload(so); });
+        });
+        if (a === 'role') {
+            if (rows.length !== 1) return PM.alert('請選擇一名安全管理員');
+            var r = rows[0];
+            PM.form({title: '修改角色 - ' + (r.real_name || r.username), width: 480, url: 'api/panel.php?act=so_save', extra: {project_id: r.project_id, user_ids: r.user_id},
+                data: {role: String(r.role), p: soPText({code: r.project_code, name: r.project_name})},
+                fields: [{name: 'p', label: '項目', type: 'static'}, {name: 'role', label: '角色', type: 'select', options: soRoleOpts()}], onOk: function(){ PM.reload(so); }});
+        }
     });
     var ct = U + '_ct_dg', CT = {types: {}, field_types: {}};
     PM.grid(ct, {url: 'api/panel.php?act=tpl_list', pagination: false, columns: [[

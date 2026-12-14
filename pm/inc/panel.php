@@ -7,7 +7,7 @@ function panel_menu_defs() {
         'project' => '工程信息', 'doc_mine' => '我的文件', 'doc_todo' => '待辦審批', 'doc_done' => '已辦審批', 'doc_all' => '全部文件',
         'office_remind' => '消息提醒', 'office_chat' => '即時溝通', 'office_mail' => '內部郵件', 'office_vote' => '投票',
         'note' => '記事本', 'todo' => '待辦事項', 'worklist' => '工作清單', 'work_calendar' => '工程日曆', 'customer' => '客戶管理',
-        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單', 'quote' => '詢價報價', 'plan' => '施工計劃', 'equip' => '設備管理',
+        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單', 'quote' => '詢價報價', 'plan' => '施工計劃', 'equip' => '設備管理', 'safety' => '安全整改',
         'appr_inquiry' => '詢價審批', 'appr_expense' => '費用審批', 'appr_matter' => '事項審批',
         'disk_personal' => '個人文件', 'disk_share' => '共享文件', 'disk_company' => '公司文件', 'forum' => '工程論壇',
         'weather' => '天氣預測', 'split' => '分屏',
@@ -129,4 +129,79 @@ function equip_managers() {
 function is_equip_mgr($uid = null) {
     if ($uid === null) { $me = current_user(); $uid = $me ? (int)$me['id'] : 0; }
     return $uid > 0 && in_array((int)$uid, equip_managers(), true);
+}
+
+/** 網站名稱、副標題、首頁 logo（控制面板設置，存於 pm_meta / pm_files；未設置時用默認） */
+define('SITE_SUB_DEFAULT', '工程文件協作與審批平臺');
+function site_cfg($reset = false) {
+    static $c = null;
+    if ($reset) $c = null;
+    if ($c === null) {
+        $c = array('site_name' => null, 'site_sub' => null, 'logo' => null);
+        try {
+            foreach (db_rows("SELECT k, v FROM pm_meta WHERE k IN ('site_name', 'site_sub')") as $r) $c[$r['k']] = (string)$r['v'];
+            $c['logo'] = db_row("SELECT id, file_name, file_path FROM pm_files WHERE module = 'site_logo' AND ref_id = 0 ORDER BY id DESC LIMIT 1") ?: null;
+        } catch (Exception $e) {
+            // 首次安裝前數據表尚未建立
+        }
+    }
+    return $c;
+}
+
+function site_name() {
+    $c = site_cfg();
+    return $c['site_name'] !== null && $c['site_name'] !== '' ? $c['site_name'] : APP_NAME;
+}
+
+function site_sub() {
+    $c = site_cfg();
+    return $c['site_sub'] !== null ? $c['site_sub'] : SITE_SUB_DEFAULT;
+}
+
+/** 手機主畫面圖標下的短名稱 */
+function site_short_name() {
+    return site_name() === APP_NAME ? '澳門工程管理' : site_name();
+}
+
+function site_copyright() {
+    return 'Copyright © ' . site_name() . ' ' . date('Y');
+}
+
+function site_logo_url() {
+    $c = site_cfg();
+    return $c['logo'] ? 'logo.php?v=' . (int)$c['logo']['id'] : '';
+}
+
+/** 論壇貼子分享：管理員始終可以分享；普通用戶由控制面板按用戶開啟（默認關閉） */
+function forum_can_share($uid = null) {
+    if (is_admin()) return true;
+    if ($uid === null) { $me = current_user(); $uid = $me ? (int)$me['id'] : 0; }
+    return $uid > 0 && db_val("SELECT v FROM pm_user_pref WHERE user_id = ? AND k = 'forum_share'", array((int)$uid)) === '1';
+}
+
+/** 安全管理員（控制面板按項目指定）：角色 */
+function safety_roles() {
+    return array(1 => '安全主任', 2 => '安全督導員');
+}
+
+/** 用戶擔任安全管理員的項目 ID */
+function safety_officer_pids($uid = null) {
+    static $cache = array();
+    if ($uid === null) { $me = current_user(); $uid = $me ? (int)$me['id'] : 0; }
+    $uid = (int)$uid;
+    if (!isset($cache[$uid])) $cache[$uid] = $uid ? array_map('intval', array_column(db_rows('SELECT project_id FROM pm_safety_officers WHERE user_id = ?', array($uid)), 'project_id')) : array();
+    return $cache[$uid];
+}
+
+function is_safety_officer($pid, $uid = null) {
+    return in_array((int)$pid, safety_officer_pids($uid), true);
+}
+
+/** 安全整改單可見範圍：管理員全部；其他用戶為所屬項目、擔任安全管理員的項目，以及指定自己整改的整改單 */
+function safety_scope_sql($a) {
+    if (is_admin()) return '1=1';
+    $me = current_user();
+    $uid = (int)$me['id'];
+    $pids = array_values(array_unique(array_merge((array)my_project_ids(), safety_officer_pids($uid))));
+    return '(' . ($pids ? "$a.project_id IN (" . implode(',', $pids) . ') OR ' : '') . "$a.assignee_id = $uid)";
 }
