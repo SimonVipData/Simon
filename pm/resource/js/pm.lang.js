@@ -20,6 +20,15 @@ var PMLang = (function () {
     }
     /* 英文：按整段文字（去除首尾空白、末尾冒號）查表翻譯 */
     var EN = {
+        '質量整改': 'Quality Rectification',
+        '質量缺陷描述': 'Defect Description',
+        '缺陷圖片': 'Defect Photos',
+        '整改的參考資料': 'Reference Materials',
+        '參考資料附件': 'Reference Files',
+        '整改期限': 'Deadline',
+        '創建人確認': 'Creator Confirmation',
+        '發出質量整改單': 'Issue Quality Notice',
+        '質量缺陷': 'Defect',
         '安全管理': 'Safety Management',
         '安全整改': 'Safety Rectification',
         '安全管理員': 'Safety Officers',
@@ -457,6 +466,17 @@ var PMLang = (function () {
     };
     /* 葡文：在英文譯文基礎上再查表 */
     var PT = {
+        '質量整改': 'Retificação de Qualidade',
+        '質量缺陷描述': 'Descrição do Defeito',
+        '缺陷圖片': 'Fotos do Defeito',
+        '整改的參考資料': 'Materiais de Referência',
+        '參考資料附件': 'Ficheiros de Referência',
+        '整改期限': 'Prazo',
+        '創建人確認': 'Confirmação do Criador',
+        '發出質量整改單': 'Emitir Ordem de Qualidade',
+        '我創建的': 'Criados por Mim',
+        '關聯工程': 'Projeto',
+        '質量缺陷': 'Defeito',
         '安全管理': 'Gestão de Segurança',
         '安全整改': 'Retificação de Segurança',
         '安全管理員': 'Responsáveis de Segurança',

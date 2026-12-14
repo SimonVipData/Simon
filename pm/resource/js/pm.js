@@ -105,7 +105,7 @@ var PM = {
     ping: function () {
         $.ajax({url: 'api/me.php', data: {act: 'ping'}, dataType: 'json', global: false, error: $.noop}).done(function (res) {
             if (!res || !res.ok) return;
-            $('#ft_todo').text(res.doc + res.appr + res.notice + (res.reg || 0) + (res.equip || 0) + (res.safety || 0));
+            $('#ft_todo').text(res.doc + res.appr + res.notice + (res.reg || 0) + (res.equip || 0) + (res.safety || 0) + (res.quality || 0));
             $('#ft_mail').text(res.mail);
             $('#ft_chat').text(res.chat);
             PM.counts = res;

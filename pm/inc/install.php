@@ -245,10 +245,19 @@ function pm_schema() {
             PRIMARY KEY (`id`), UNIQUE KEY `uk_safety_sn` (`sn`), KEY `idx_safety_proj` (`project_id`, `status`), KEY `idx_safety_asg` (`assignee_id`, `status`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_safety_logs` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `safety_id` INT UNSIGNED NOT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `action` VARCHAR(20) NOT NULL DEFAULT '', `note` VARCHAR(1000) NOT NULL DEFAULT '', `created_at` DATETIME NOT NULL, PRIMARY KEY (`id`), KEY `idx_sl_safety` (`safety_id`)) $t",
+        // 質量整改單（0 待整改 / 1 待確認 / 2 已完成，由創建人確認）及處理記錄
+        "CREATE TABLE IF NOT EXISTS `pm_quality` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `sn` VARCHAR(30) NOT NULL, `project_id` INT UNSIGNED NOT NULL,
+            `title` TEXT NULL, `location` VARCHAR(200) NOT NULL DEFAULT '', `ref_note` TEXT NULL, `deadline` DATE NULL,
+            `assignee_id` INT UNSIGNED NOT NULL DEFAULT 0, `status` TINYINT NOT NULL DEFAULT 0, `issuer_id` INT UNSIGNED NOT NULL DEFAULT 0, `issued_at` DATETIME NOT NULL,
+            `fix_note` TEXT NULL, `done_date` DATE NULL, `submit_at` DATETIME NULL, `confirm_at` DATETIME NULL,
+            `confirm_note` VARCHAR(500) NOT NULL DEFAULT '', `return_n` INT NOT NULL DEFAULT 0, `notify` TINYINT NOT NULL DEFAULT 0, `updated_at` DATETIME NULL,
+            PRIMARY KEY (`id`), UNIQUE KEY `uk_quality_sn` (`sn`), KEY `idx_quality_proj` (`project_id`, `status`), KEY `idx_quality_asg` (`assignee_id`, `status`), KEY `idx_quality_iss` (`issuer_id`, `status`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_quality_logs` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `quality_id` INT UNSIGNED NOT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `action` VARCHAR(20) NOT NULL DEFAULT '', `note` VARCHAR(1000) NOT NULL DEFAULT '', `created_at` DATETIME NOT NULL, PRIMARY KEY (`id`), KEY `idx_ql_quality` (`quality_id`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '19');
+define('PM_SCHEMA_VER', '20');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {

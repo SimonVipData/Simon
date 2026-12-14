@@ -47,6 +47,9 @@ if ($f) {
     } elseif ($m === 'safety') {
         $sp = db_row('SELECT project_id, assignee_id FROM pm_safety WHERE id = ?', array($rid));
         $allow = menu_on('safety') && $sp && (can_see_project($sp['project_id']) || is_safety_officer($sp['project_id']) || (int)$sp['assignee_id'] === (int)$me['id']);
+    } elseif ($m === 'quality') {
+        $qp = db_row('SELECT project_id, assignee_id, issuer_id FROM pm_quality WHERE id = ?', array($rid));
+        $allow = menu_on('quality') && $qp && (can_see_project($qp['project_id']) || in_array((int)$me['id'], array((int)$qp['assignee_id'], (int)$qp['issuer_id']), true));
     } elseif ($m === 'site_logo') {
         $allow = true;
     } elseif ($m === 'cover_header') {

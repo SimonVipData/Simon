@@ -30,6 +30,11 @@ function pm_counts($me) {
         $sp = safety_officer_pids($uid);
         if ($sp) $c['safety'] += (int)db_val('SELECT COUNT(*) FROM pm_safety WHERE status = 1 AND project_id IN (' . implode(',', $sp) . ')');
     }
+    // 質量整改：指定人員待整改 / 已確認完成的結果，創建人待確認
+    $c['quality'] = 0;
+    if (menu_on('quality')) {
+        $c['quality'] = (int)db_val('SELECT COUNT(*) FROM pm_quality WHERE (assignee_id = ? AND (status = 0 OR notify = 1)) OR (issuer_id = ? AND status = 1)', array($uid, $uid));
+    }
     $c['total'] = array_sum($c);
     return $c;
 }

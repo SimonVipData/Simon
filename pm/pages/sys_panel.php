@@ -9,7 +9,7 @@ $radio = function ($k, $on = '開啟', $off = '關閉') {
 $menuGroups = array(
     '工程文件' => array('project', 'doc_mine', 'doc_todo', 'doc_done', 'doc_all'),
     '個人辦公' => array('office_remind', 'office_chat', 'office_mail', 'office_vote'),
-    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor', 'ledger', 'bq', 'quote', 'plan', 'equip'),
+    '工程實務' => array('note', 'todo', 'worklist', 'work_calendar', 'customer', 'material', 'sub', 'labor', 'ledger', 'bq', 'quote', 'plan', 'equip', 'quality'),
     '內部審批' => array('appr_inquiry', 'appr_expense', 'appr_matter'),
     '網盤資料' => array('disk_personal', 'disk_share', 'disk_company'),
     '工程輔助' => array('weather', 'split'),
