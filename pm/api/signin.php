@@ -292,6 +292,7 @@ table{width:100%;border-collapse:collapse;}
 th,td{border:1px solid #000;padding:4px 5px;vertical-align:middle;text-align:left;}
 th{background:#f2f2f2;white-space:nowrap;}
 td.sg img{height:11mm;max-width:45mm;}
+td.nw{white-space:nowrap;}
 .info td,.info th{border:none;padding:2px 0;}
 .tool{text-align:center;margin:10px;}
 @media print{.tool{display:none;}}
@@ -314,7 +315,7 @@ if ($act === 'print') {
     $i = 0;
     foreach ($rows as $r) {
         $sg = preg_match('#^data:image/png;base64,[A-Za-z0-9+/=]+$#', (string)$r['sign_img']) ? '<img src="' . h($r['sign_img']) . '" alt=""/>' : ($r['src'] ? '補登記' : '');
-        echo '<tr><td>' . (++$i) . '</td><td>' . h($r['sign_date']) . '</td><td>' . h(substr($r['created_at'], 11, 5)) . '</td><td>' . h($r['name']) . '</td><td>' . h($r['id_no']) . '</td><td>'
+        echo '<tr><td class="nw">' . (++$i) . '</td><td class="nw">' . h($r['sign_date']) . '</td><td class="nw">' . h(substr($r['created_at'], 11, 5)) . '</td><td class="nw">' . h($r['name']) . '</td><td class="nw">' . h($r['id_no']) . '</td><td class="nw">'
             . h($r['safety_card_no']) . '</td><td>' . h($r['company_name']) . '</td><td class="sg">' . $sg . '</td></tr>';
     }
     if (!$rows) echo '<tr><td colspan="8" style="text-align:center;color:#888;">沒有簽到記錄</td></tr>';
