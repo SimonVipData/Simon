@@ -106,6 +106,7 @@ function pm_modules() {
             'table' => 'pm_labors', 'title' => '勞工', 'scope' => 'shared', 'order' => 'id DESC',
             'fields' => array(
                 'name' => array('label' => '姓名', 'required' => true, 'max' => 60, 'width' => 90, 'search' => true),
+                'phone' => array('label' => '電話', 'max' => 30, 'width' => 100, 'search' => true),
                 'id_type' => array('label' => '證件類型', 'type' => 'select', 'width' => 110, 'filter' => true,
                     'options' => array('local' => '澳門居民身份證', 'blue' => '外地僱員身份認別證', 'other' => '其他')),
                 'id_no' => array('label' => '證件編號', 'max' => 60, 'width' => 120, 'search' => true),

@@ -51,6 +51,7 @@ $(function(){
             {field: 'position_name', title: '職位', width: 100, align: 'center'},
             {field: 'project_names', title: '所屬工程', width: 150, formatter: function(v, row){ return row.role_type !== 'user' ? '全部' : (v ? PM.esc(v) : '<span style="color:#d93025">未指定</span>'); }},
             {field: 'credit_min', title: '積分(分鐘)', width: 80, align: 'center', formatter: function(v, row){ return row.role_type === 'user' ? PM.esc(v) : '不限'; }},
+            {field: 'online_sec', title: '在線時間', width: 100, align: 'center', formatter: function(v){ return PM.esc(PM.durText(v)); }},
             {field: 'company', title: '單位', width: 160},
             {field: 'phone', title: '電話', width: 110, align: 'center'},
             {field: 'email', title: '郵箱', width: 160},
@@ -65,7 +66,7 @@ $(function(){
     function edit(row) {
         var pick = PM.checkGroup(projects, row && row.project_ids ? String(row.project_ids).split(',') : []);
         PM.form({
-            title: row ? '修改用戶' : '新增用戶', width: 560, data: row || {status: 1},
+            title: row ? '修改用戶' : '新增用戶', width: 560, data: row ? $.extend({}, row, {online_h: Math.floor((+row.online_sec || 0) / 3600), online_m: Math.floor((+row.online_sec || 0) % 3600 / 60)}) : {status: 1},
             url: 'api/user.php?act=save', extra: {id: row ? row.id : 0},
             fields: [
                 {name: 'username', label: '帳號', required: true, hint: row ? '可修改用戶的登錄帳號' : '新用戶初始積分 30 分鐘'},
@@ -77,7 +78,9 @@ $(function(){
                 {name: 'company', label: '單位'},
                 {name: 'phone', label: '電話'},
                 {name: 'email', label: '郵箱'},
-                {name: 'status', label: '狀態', type: 'select', options: [{value: '1', text: '啟用'}, {value: '0', text: '停用'}]}
+                {name: 'status', label: '狀態', type: 'select', options: [{value: '1', text: '啟用'}, {value: '0', text: '停用'}]},
+                {name: 'online_h', label: '在線時間(小時)', hint: '累計在線時間，用戶在線時自動累加；可手動修改'},
+                {name: 'online_m', label: '在線時間(分鐘)', hint: '0-59'}
             ],
             onOk: function(){ PM.reload(dg); }
         });

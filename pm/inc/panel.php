@@ -7,7 +7,7 @@ function panel_menu_defs() {
         'project' => '工程信息', 'doc_mine' => '我的文件', 'doc_todo' => '待辦審批', 'doc_done' => '已辦審批', 'doc_all' => '全部文件',
         'office_remind' => '消息提醒', 'office_chat' => '即時溝通', 'office_mail' => '內部郵件', 'office_vote' => '投票',
         'note' => '記事本', 'todo' => '待辦事項', 'worklist' => '工作清單', 'work_calendar' => '工程日曆', 'customer' => '客戶管理',
-        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單', 'quote' => '詢價報價', 'plan' => '施工計劃', 'equip' => '設備管理', 'quality' => '質量整改', 'safety' => '安全整改', 'signin' => '當天簽到',
+        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單', 'quote' => '詢價報價', 'plan' => '施工計劃', 'equip' => '設備管理', 'quality' => '質量整改', 'maint' => '維保合約', 'drawing' => '查看圖紙', 'safety' => '安全整改', 'signin' => '當天簽到',
         'appr_inquiry' => '詢價審批', 'appr_expense' => '費用審批', 'appr_matter' => '事項審批',
         'disk_personal' => '個人文件', 'disk_share' => '共享文件', 'disk_company' => '公司文件', 'forum' => '工程論壇',
         'weather' => '天氣預測', 'split' => '分屏',
@@ -213,6 +213,20 @@ function quality_scope_sql($a) {
     $uid = (int)$me['id'];
     $pids = (array)my_project_ids();
     return '(' . ($pids ? "$a.project_id IN (" . implode(',', array_map('intval', $pids)) . ') OR ' : '') . "$a.assignee_id = $uid OR $a.issuer_id = $uid)";
+}
+
+/** 維保合約可見範圍：管理員全部；其他用戶為所屬工程的合約，以及自己創建的合約 */
+function maint_scope_sql($a) {
+    if (is_admin()) return '1=1';
+    $me = current_user();
+    $pids = (array)my_project_ids();
+    return '(' . ($pids ? "($a.project_id > 0 AND $a.project_id IN (" . implode(',', array_map('intval', $pids)) . ')) OR ' : '') . "$a.user_id = " . (int)$me['id'] . ')';
+}
+
+/** 維保合約到期前提醒天數（控制面板設置，默認 30 天） */
+function maint_days() {
+    $v = db_val("SELECT v FROM pm_meta WHERE k = 'maint_days'");
+    return $v === null || $v === false || $v === '' ? 30 : max(0, (int)$v);
 }
 
 /** 當天簽到主題可見範圍：管理員全部；其他用戶為自己創建的主題，以及所屬工程的主題 */

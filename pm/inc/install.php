@@ -267,10 +267,14 @@ function pm_schema() {
         // 當天簽到資料：主題創建人按日期補充會議內容、簽到相片和文件（pm_files module = signin_day，field = photo / doc）
         "CREATE TABLE IF NOT EXISTS `pm_signin_days` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `topic_id` INT UNSIGNED NOT NULL, `sign_date` DATE NOT NULL, `content` TEXT NULL,
             `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_sid_day` (`topic_id`, `sign_date`)) $t",
+        // 工程管理 - 維保合約
+        "CREATE TABLE IF NOT EXISTS `pm_maint` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `title` VARCHAR(200) NOT NULL DEFAULT '',
+            `contract_no` VARCHAR(100) NOT NULL DEFAULT '', `party` VARCHAR(255) NOT NULL DEFAULT '', `start_date` DATE NOT NULL, `end_date` DATE NOT NULL, `remark` TEXT NULL,
+            `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_maint_proj` (`project_id`), KEY `idx_maint_end` (`end_date`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '21');
+define('PM_SCHEMA_VER', '22');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {
@@ -321,6 +325,10 @@ function pm_migrate() {
     ));
     // 用戶上傳附件大小限制（MB）：NULL 跟隨控制面板默認，0 不限制
     pm_add_cols('pm_users', array('upload_mb' => 'INT NULL'));
+    // 勞工 / 當天簽到：電話；用戶累計在線時間（秒）
+    pm_add_cols('pm_labors', array('phone' => "VARCHAR(30) NOT NULL DEFAULT ''"));
+    pm_add_cols('pm_signins', array('phone' => "VARCHAR(30) NOT NULL DEFAULT ''"));
+    pm_add_cols('pm_users', array('online_sec' => 'INT UNSIGNED NOT NULL DEFAULT 0'));
     // 工作清單所屬項目（0 = 舊記錄，未指定項目）
     pm_add_cols('pm_worklist', array('project_id' => 'INT UNSIGNED NOT NULL DEFAULT 0'));
     db()->exec('ALTER TABLE pm_docs MODIFY `doc_no` VARCHAR(160) NOT NULL');

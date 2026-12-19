@@ -33,7 +33,7 @@ $today = date('Y-m-d');
         <div class="search-content">
             <span><label>簽到主題：</label><select name="topic_id" class="pm-si-topic" style="width:200px;"><option value="">全部主題</option></select></span>
             <span><label>簽到日期：</label><input type="date" name="date_from" value="<?php echo $today; ?>" style="width:135px;"/> -- <input type="date" name="date_to" value="<?php echo $today; ?>" style="width:135px;"/></span>
-            <span><label>關鍵字：</label><input type="text" name="keyword" style="width:150px;" placeholder="姓名 / 證件 / 職安卡 / 公司"/></span>
+            <span><label>關鍵字：</label><input type="text" name="keyword" style="width:150px;" placeholder="姓名 / 電話 / 證件 / 公司"/></span>
         </div>
         <div class="search-toolbar">
             <span style="float:left;">
@@ -83,6 +83,7 @@ $(function(){
             {field: 'created_at', title: '時間', width: 50, align: 'center', formatter: function(v){ return PM.esc((v || '').substr(11, 5)); }},
             {field: 'topic_title', title: '簽到主題', width: 150},
             {field: 'name', title: '姓名', width: 90},
+            {field: 'phone', title: '電話', width: 100},
             {field: 'id_no', title: '證件編號', width: 120},
             {field: 'safety_card_no', title: '職安卡編號', width: 120},
             {field: 'company_name', title: '所屬公司', width: 140},
@@ -159,7 +160,8 @@ $(function(){
         else fields.push({name: 'topic_id', label: '簽到主題', type: 'select', required: true, options: $.map(topics, function(t){ return {value: t.id, text: t.title}; })});
         fields.push(
             {name: 'sign_date', label: '簽到日期', type: 'date', required: true},
-            {name: 'name', label: '姓名', required: true, hint: '輸入姓名後會根據勞工管理資料自動填寫證件編號、職安卡編號'},
+            {name: 'name', label: '姓名', required: true, hint: '輸入姓名後會根據勞工管理資料自動填寫電話、證件編號、職安卡編號'},
+            {name: 'phone', label: '電話'},
             {name: 'id_no', label: '證件編號'}, {name: 'safety_card_no', label: '職安卡編號'}, {name: 'company_name', label: '所屬公司'},
             {name: 'remark', label: '備註', type: 'textarea', rows: 2}
         );
@@ -170,7 +172,7 @@ $(function(){
             $.getJSON(api, {act: 'match', name: this.value}, function(res){
                 var l = res && res.rows && res.rows[0];
                 if (!l) return;
-                $f.find('[name=id_no]').val(l.id_no); $f.find('[name=safety_card_no]').val(l.safety_card_no); $f.find('[name=company_name]').val(l.company_name);
+                $f.find('[name=phone]').val(l.phone); $f.find('[name=id_no]').val(l.id_no); $f.find('[name=safety_card_no]').val(l.safety_card_no); $f.find('[name=company_name]').val(l.company_name);
             });
         });
     }

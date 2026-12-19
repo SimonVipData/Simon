@@ -28,8 +28,8 @@ if ($act !== '') {
     if ($act === 'match') {
         $out = array();
         if ($name !== '' && mb_strlen($name) <= 60) {
-            foreach (db_rows('SELECT id, id_no, safety_card_no, company_name FROM pm_labors WHERE name = ? ORDER BY id DESC LIMIT 5', array($name)) as $r) {
-                $out[] = array('k' => (int)$r['id'], 'id_no' => signin_mask($r['id_no']), 'card' => signin_mask($r['safety_card_no']), 'company' => $r['company_name']);
+            foreach (db_rows('SELECT id, id_no, safety_card_no, company_name, phone FROM pm_labors WHERE name = ? ORDER BY id DESC LIMIT 5', array($name)) as $r) {
+                $out[] = array('k' => (int)$r['id'], 'id_no' => signin_mask($r['id_no']), 'card' => signin_mask($r['safety_card_no']), 'company' => $r['company_name'], 'phone' => signin_mask($r['phone']));
             }
         }
         json_out(array('ok' => true, 'rows' => $out));
@@ -41,8 +41,12 @@ if ($act !== '') {
         $bin = preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $sig, $m) ? base64_decode($m[1], true) : false;
         if (!$bin || strlen($bin) > 400000 || substr($bin, 0, 8) !== "\x89PNG\r\n\x1a\n" || !@getimagesizefromstring($bin)) fail('請手寫姓名 / Please sign your name');
         $lab = null;
-        if (($lid = param_int('labor_id')) > 0) $lab = db_row('SELECT id, id_no, safety_card_no, company_name FROM pm_labors WHERE id = ? AND name = ?', array($lid, $name));
-        $d = array('topic_id' => (int)$topic['id'], 'sign_date' => $today, 'name' => $name, 'sign_img' => 'data:image/png;base64,' . base64_encode($bin), 'src' => 0, 'ip' => client_ip(), 'created_at' => now());
+        if (($lid = param_int('labor_id')) > 0) $lab = db_row('SELECT id, id_no, safety_card_no, company_name, phone FROM pm_labors WHERE id = ? AND name = ?', array($lid, $name));
+        $phone = trim(preg_replace('/\s+/u', ' ', param('phone')));
+        if ($phone === '' && $lab) $phone = (string)$lab['phone'];
+        if ($phone === '') fail('請輸入電話 / Please enter your phone number');
+        if (!preg_match('/^[0-9+\-() ]{4,30}$/', $phone)) fail('電話格式不正確 / Invalid phone number');
+        $d = array('topic_id' => (int)$topic['id'], 'sign_date' => $today, 'name' => $name, 'sign_img' => 'data:image/png;base64,' . base64_encode($bin), 'phone' => $phone, 'src' => 0, 'ip' => client_ip(), 'created_at' => now());
         if ($lab) {
             $d += array('labor_id' => (int)$lab['id'], 'id_no' => $lab['id_no'], 'safety_card_no' => $lab['safety_card_no'], 'company_name' => $lab['company_name']);
         } else {
@@ -76,7 +80,7 @@ body{margin:0;background:#eef3f9;font-family:-apple-system,"PingFang TC","Micros
 .topic div{color:#555;font-size:14px;margin-top:2px;}
 label{display:block;font-weight:bold;margin:12px 0 6px;}
 label small{font-weight:normal;color:#888;}
-input[type=text]{width:100%;font-size:17px;padding:10px;border:1px solid #bbb;border-radius:6px;}
+input[type=text],input[type=tel]{width:100%;font-size:17px;padding:10px;border:1px solid #bbb;border-radius:6px;}
 input[readonly]{background:#f1f1f1;color:#555;}
 .hint{font-size:13px;color:#1a7f37;margin-top:6px;}
 .hint a{color:#1565c0;margin-left:8px;}
@@ -117,6 +121,9 @@ input[readonly]{background:#f1f1f1;color:#555;}
 <label>手寫姓名 <small>Handwritten name</small> <span style="color:red">*</span></label>
 <div class="pad" id="pad"><canvas id="cv"></canvas><span id="ph">請在此處手寫姓名 / Sign here</span></div>
 <div class="btns"><button type="button" class="btn clr" id="clr">清除 Clear</button></div>
+<label>電話 <small>Phone</small> <span style="color:red">*</span></label>
+<input type="tel" name="phone" id="phone" maxlength="30" placeholder="請輸入電話 / Enter your phone number"/>
+<div id="phint" class="hint" style="display:none;"></div>
 <button type="button" class="btn sub" id="sub">提交 Submit</button>
 <div class="err" id="err"></div>
 </form>
@@ -144,6 +151,10 @@ input[readonly]{background:#f1f1f1;color:#555;}
         $('id_no').value = r ? r.id_no : ''; $('card').value = r ? r.card : '';
         $('id_no').readOnly = $('card').readOnly = !!r;
         $('mhint').style.display = r ? 'block' : 'none';
+        var ph = r && r.phone ? r.phone : '';
+        $('phone').placeholder = ph ? '已登記 Registered：' + ph : '請輸入電話 / Enter your phone number';
+        $('phint').textContent = ph ? '留空則使用勞工資料中已登記的電話 / Leave blank to use the registered number' : '';
+        $('phint').style.display = ph ? 'block' : 'none';
     }
     function showPick() {
         var p = $('pick'); p.innerHTML = '';
@@ -202,8 +213,10 @@ input[readonly]{background:#f1f1f1;color:#555;}
         $('err').textContent = '';
         if (!n) { $('err').textContent = '請輸入姓名 / Please enter your name'; return $('name').focus(); }
         if (!ink) { $('err').textContent = '請手寫姓名 / Please sign your name'; return; }
+        var ph = $('phone').value.trim(), reg = laborId && rows.some(function(x){ return x.k === laborId && x.phone; });
+        if (!ph && !reg) { $('err').textContent = '請輸入電話 / Please enter your phone number'; return $('phone').focus(); }
         var b = this; b.disabled = true;
-        post({act: 'submit', name: n, labor_id: laborId, id_no: laborId ? '' : $('id_no').value, card: laborId ? '' : $('card').value, sign: sigData()}, function(r){
+        post({act: 'submit', name: n, labor_id: laborId, id_no: laborId ? '' : $('id_no').value, card: laborId ? '' : $('card').value, phone: ph, sign: sigData()}, function(r){
             b.disabled = false;
             if (!r.ok) { $('err').textContent = r.msg || '提交失敗'; return; }
             $('f').style.display = 'none';

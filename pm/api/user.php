@@ -24,7 +24,7 @@ if ($act === 'list') {
     if (param('type') === 'user') $where[] = "u.role_id IN (SELECT id FROM pm_roles WHERE type = 'user')";
     $w = implode(' AND ', $where);
     $rows = db_rows("SELECT u.id,u.username,u.real_name,u.role_id,u.position_id,u.company,u.phone,u.email,u.status,u.last_login,u.created_at,
-                            CEIL(u.credits / 60) AS credit_min, u.active_at,
+                            CEIL(u.credits / 60) AS credit_min, u.active_at, u.online_sec,
                             r.name AS role_name, r.type AS role_type, p.name AS position_name,
                             (SELECT GROUP_CONCAT(up.project_id) FROM pm_user_projects up WHERE up.user_id = u.id) AS project_ids,
                             (SELECT GROUP_CONCAT(pj.name_en SEPARATOR '、') FROM pm_user_projects up JOIN pm_projects pj ON pj.id = up.project_id WHERE up.user_id = u.id) AS project_names
@@ -58,6 +58,15 @@ if ($act === 'save') {
         'company' => mb_substr(param('company'), 0, 100), 'phone' => mb_substr(param('phone'), 0, 30), 'email' => $email, 'status' => $status,
     );
     if ($password !== '') $data['password'] = password_hash($password, PASSWORD_DEFAULT);
+    $oh = trim(param('online_h'));
+    $om = trim(param('online_m'));
+    if ($oh !== '' || $om !== '') {
+        if (($oh !== '' && !ctype_digit($oh)) || ($om !== '' && !ctype_digit($om)) || (int)$om > 59 || strlen($oh) > 6) fail('在線時間請填寫整數小時和 0-59 分鐘');
+        $sec = (int)$oh * 3600 + (int)$om * 60;
+        // 只在管理員改動了小時 / 分鐘時才寫入，避免覆蓋表單打開期間自動累加的時間
+        $cur = $id ? (int)db_val('SELECT online_sec FROM pm_users WHERE id = ?', array($id)) : 0;
+        if (!$id || intdiv($cur, 60) !== intdiv($sec, 60)) $data['online_sec'] = $sec;
+    }
     // 所屬工程：只對普通用戶有效（管理員可查閱全部工程）
     $projectIds = $role['type'] === 'user' ? array_values(array_unique(array_filter(array_map('intval', explode(',', param('project_ids')))))) : array();
     if ($projectIds && (int)db_val('SELECT COUNT(*) FROM pm_projects WHERE id IN (' . implode(',', $projectIds) . ')') !== count($projectIds)) fail('所屬工程不存在');

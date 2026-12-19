@@ -11,6 +11,7 @@ $name = param('name');
 if (!preg_match('/^[a-z0-9_]{1,30}$/', $name) || $name === 'split') $name = '';
 $solo = preg_match('/^[a-z0-9_]{1,30}$/', param('solo')) ? param('solo') : '';
 $src = 'page.php?name=' . rawurlencode($name) . ($solo !== '' ? '&solo=' . rawurlencode($solo) : '');
+if ($name === 'drawing' && preg_match('/^(file|doc|docf):\d+(,(file|doc|docf):\d+)?$/', param('f'))) $src .= '&f=' . rawurlencode(param('f'));
 ?>
 <!DOCTYPE html>
 <html>

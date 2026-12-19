@@ -25,6 +25,13 @@ if (menu_on('quality')) {
         FROM pm_quality s JOIN pm_projects p ON p.id = s.project_id LEFT JOIN pm_users u ON u.id = s.assignee_id
         WHERE (s.assignee_id = ? AND (s.status = 0 OR s.notify = 1)) OR (s.issuer_id = ? AND s.status = 1) ORDER BY s.id DESC LIMIT 50", array($user['id'], $user['id']));
 }
+// 維保合約：提醒天數內即將到期，以及最近 30 天內已到期的合約
+$maint = array();
+if (menu_on('maint')) {
+    $maint = db_rows("SELECT m.id, m.title, m.contract_no, m.party, m.end_date, p.name AS project_name FROM pm_maint m LEFT JOIN pm_projects p ON p.id = m.project_id
+        WHERE m.end_date >= ? AND m.end_date <= ? AND " . maint_scope_sql('m') . " ORDER BY m.end_date, m.id LIMIT 50",
+        array(date('Y-m-d', strtotime('-30 days')), date('Y-m-d', strtotime('+' . maint_days() . ' days'))));
+}
 // 安全整改：指定給我的待整改 / 已確認完成，我負責項目的待確認
 $safety = array();
 if (menu_on('safety')) {
@@ -76,6 +83,19 @@ if (menu_on('safety')) {
                 <td><?php echo $qs === 1 ? '整改已提交，待您確認' : ($qs === 2 ? '已確認完成' : ((int)$q['return_n'] ? '被退回，請重新整改' : '請整改並提交')); ?></td>
                 <td<?php echo $late ? ' style="color:#d93025;font-weight:bold;"' : ''; ?>><?php echo h((string)$q['deadline']); ?></td>
                 <td><a href="javascript:void(0)" onclick="navTab.addTab('質量整改', 'page.php?name=quality', 'quality', false);">查看</a></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+        <?php if ($maint): ?>
+        <div class="pm-box" style="padding:0 0 6px 0;"><h4>維保合約到期提醒（<?php echo count($maint); ?>）</h4>
+        <table class="table table-bordered table-condensed table-striped" style="margin:0;">
+            <thead><tr><th width="150">合約編號</th><th>合約名稱</th><th width="150">項目</th><th width="160">對方單位</th><th width="100">結束日期</th><th width="110">狀態</th><th width="60">操作</th></tr></thead>
+            <tbody>
+            <?php foreach ($maint as $q): $left = (int)floor((strtotime($q['end_date']) - strtotime(date('Y-m-d'))) / 86400); ?>
+            <tr style="color:#d93025;"><td><?php echo h($q['contract_no']); ?></td><td><?php echo h($q['title']); ?></td><td><?php echo h((string)$q['project_name']); ?></td><td><?php echo h($q['party']); ?></td>
+                <td><?php echo h($q['end_date']); ?></td><td><?php echo $left < 0 ? '已過期 ' . (-$left) . ' 天' : ($left === 0 ? '今天到期' : '還有 ' . $left . ' 天到期'); ?></td>
+                <td><a href="javascript:void(0)" onclick="navTab.addTab('維保合約', 'page.php?name=maint', 'maint', false);">查看</a></td></tr>
             <?php endforeach; ?>
             </tbody>
         </table></div>

@@ -13,6 +13,7 @@ $menuGroups = array(
     '內部審批' => array('appr_inquiry', 'appr_expense', 'appr_matter'),
     '網盤資料' => array('disk_personal', 'disk_share', 'disk_company'),
     '工程輔助' => array('weather', 'split'),
+    '工程管理' => array('maint', 'drawing'),
     '安全管理' => array('safety', 'signin'),
     '工程論壇' => array('forum'),
 );
@@ -118,6 +119,16 @@ if ($rest) $menuGroups['其他'] = $rest;
         <a class="easyui-linkbutton" icon="icon-reload" plain="true" data-u="reload">刷新</a>
     </span><span style="float:right;color:#888;line-height:28px;padding-right:8px;">每個附件的最大大小，0 MB 為無限制（仍受服務器上傳上限 <?php echo h(ini_get('upload_max_filesize')); ?> 限制）；可按住 Ctrl 多選用戶</span></div></div>
     <table id="<?php echo $uid; ?>_up_dg" toolbar="#<?php echo $uid; ?>_up_tb"></table>
+</div>
+<div title="維保合約" style="overflow:auto;">
+<form class="pm-box" id="<?php echo $uid; ?>_mt" onsubmit="return false;">
+    <h4>維保合約到期提醒</h4>
+    <table class="pm-detail" style="max-width:860px;">
+        <tr><th>提醒天數</th><td>合約到期前 <input type="text" name="days" style="width:70px;" value="<?php echo maint_days(); ?>"/> 天開始提醒
+            <div class="pm-note" style="margin:4px 0 0 0;">默認 30 天（約 1 個月）。到期前該天數內的合約在「工程管理 → 維保合約」以紅色字體高亮顯示，並計入底部待辦數和「消息提醒」；填 0 表示只在到期當天提醒。已過期的合約始終以紅色顯示。</div></td></tr>
+        <tr><th></th><td><a class="easyui-linkbutton" icon="icon-ok" data-mt="save">保存設置</a></td></tr>
+    </table>
+</form>
 </div>
 <div title="設備管理人">
     <div id="<?php echo $uid; ?>_em_tb" class="search-div"><div class="search-toolbar"><span style="float:left;">
@@ -460,6 +471,7 @@ $(function(){
         if (!id) return PM.alert('請先選擇用戶');
         PM.post('api/panel.php?act=umenu_save', um.serialize(), function(){ umUsers(id); umLoad(); });
     });
+    $(U + '_mt').on('click', 'a[data-mt]', function(){ PM.post('api/panel.php?act=maint_days', {days: $.trim($(U + '_mt input[name=days]').val())}); });
     $(U + '_tabs').on('click', '.pm-panel-save', function(){ PM.post('api/panel.php?act=save', $(this).closest('form').serialize(), function(){ if (umSel.val()) umLoad(); }); });
     $(U + '_tabs').on('click', '.pm-panel-all', function(){ $(this).closest('form').find('input[type=radio][value=1]').prop('checked', true); });
 });

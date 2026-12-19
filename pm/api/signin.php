@@ -47,14 +47,14 @@ function si_rec_filter() {
     }
     $kw = trim(param('keyword'));
     if ($kw !== '') {
-        $where[] = '(s.name LIKE ? OR s.id_no LIKE ? OR s.safety_card_no LIKE ? OR s.company_name LIKE ?)';
-        $args = array_merge($args, array_fill(0, 4, like_kw($kw)));
+        $where[] = '(s.name LIKE ? OR s.phone LIKE ? OR s.id_no LIKE ? OR s.safety_card_no LIKE ? OR s.company_name LIKE ?)';
+        $args = array_merge($args, array_fill(0, 5, like_kw($kw)));
     }
     return array($where, $args);
 }
 
 function si_rec_rows($where, $args, $limit = null, $offset = 0, $img = false) {
-    $sql = 'SELECT s.id, s.topic_id, s.sign_date, s.name, s.id_no, s.safety_card_no, s.company_name, s.labor_id, s.remark, s.src, s.created_at, s.updated_at,
+    $sql = 'SELECT s.id, s.topic_id, s.sign_date, s.name, s.phone, s.id_no, s.safety_card_no, s.company_name, s.labor_id, s.remark, s.src, s.created_at, s.updated_at,
                    ' . ($img ? 's.sign_img' : "(s.sign_img IS NOT NULL AND s.sign_img <> '') AS has_sign") . ', t.title AS topic_title, t.user_id AS topic_user_id,
                    p.code AS project_code, p.name AS project_name, ' . si_name_sql('eu') . ' AS edit_user
             FROM pm_signins s JOIN pm_signin_topics t ON t.id = s.topic_id LEFT JOIN pm_projects p ON p.id = t.project_id LEFT JOIN pm_users eu ON eu.id = s.edit_user_id
@@ -75,7 +75,7 @@ function si_rec_data($topicId, $selfId) {
     if (!date_or_null($date)) fail('請填寫簽到日期');
     $name = trim(preg_replace('/\s+/u', ' ', param('name')));
     if ($name === '') fail('請填寫姓名');
-    $d = array('sign_date' => $date, 'name' => mb_substr($name, 0, 60), 'id_no' => mb_substr(param('id_no'), 0, 60), 'safety_card_no' => mb_substr(param('safety_card_no'), 0, 100),
+    $d = array('sign_date' => $date, 'name' => mb_substr($name, 0, 60), 'phone' => mb_substr(trim(param('phone')), 0, 30), 'id_no' => mb_substr(param('id_no'), 0, 60), 'safety_card_no' => mb_substr(param('safety_card_no'), 0, 100),
         'company_name' => mb_substr(param('company_name'), 0, 255), 'remark' => mb_substr(param('remark'), 0, 500));
     if (db_val('SELECT id FROM pm_signins WHERE topic_id = ? AND sign_date = ? AND name = ? AND id_no = ? AND id <> ?', array($topicId, $date, $d['name'], $d['id_no'], (int)$selfId))) {
         fail($d['name'] . ' 在 ' . $date . ' 已有簽到記錄');
@@ -167,7 +167,7 @@ if ($act === 'recs') {
 
 if ($act === 'match') {
     $name = trim(preg_replace('/\s+/u', ' ', param('name')));
-    $rows = $name === '' ? array() : db_rows('SELECT id, name, id_no, safety_card_no, company_name, position FROM pm_labors WHERE name = ? ORDER BY id DESC LIMIT 10', array($name));
+    $rows = $name === '' ? array() : db_rows('SELECT id, name, phone, id_no, safety_card_no, company_name, position FROM pm_labors WHERE name = ? ORDER BY id DESC LIMIT 10', array($name));
     json_out(array('ok' => true, 'rows' => $rows));
 }
 
@@ -261,12 +261,12 @@ if ($act === 'export') {
     header('Content-Type: application/vnd.ms-excel; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     header("Content-Disposition: attachment; filename=\"signin.xls\"; filename*=UTF-8''" . rawurlencode('當天簽到_' . date('YmdHi') . '.xls'));
-    $heads = array('簽到日期', '簽到時間', '簽到主題', '關聯工程', '姓名', '證件編號', '職安卡編號', '所屬公司', '手寫簽名', '方式', '備註');
+    $heads = array('簽到日期', '簽到時間', '簽到主題', '關聯工程', '姓名', '電話', '證件編號', '職安卡編號', '所屬公司', '手寫簽名', '方式', '備註');
     echo "\xEF\xBB\xBF<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/></head><body><table border=\"1\"><tr>";
     foreach ($heads as $x) echo '<th>' . h($x) . '</th>';
     echo '</tr>';
     foreach (si_rec_rows($where, $args) as $r) {
-        $line = array($r['sign_date'], substr($r['created_at'], 11, 5), $r['topic_title'], trim($r['project_code'] . ' ' . $r['project_name']), $r['name'], $r['id_no'], $r['safety_card_no'],
+        $line = array($r['sign_date'], substr($r['created_at'], 11, 5), $r['topic_title'], trim($r['project_code'] . ' ' . $r['project_name']), $r['name'], $r['phone'], $r['id_no'], $r['safety_card_no'],
             $r['company_name'], $r['has_sign'] ? '已簽名' : '', $r['src'] ? '補登記' : '掃碼', $r['remark']);
         echo '<tr>';
         foreach ($line as $x) echo '<td style="mso-number-format:\'\\@\';">' . h($x) . '</td>';
@@ -311,14 +311,14 @@ if ($act === 'print') {
     si_page_head($t['title'] . ' 簽到表');
     echo '<h1>當天簽到表</h1></div><table class="info"><tr><th style="width:22mm;background:none;">簽到主題：</th><td>' . h($t['title']) . '</td><th style="width:22mm;background:none;">簽到日期：</th><td>' . h($range ?: '全部') . '</td></tr>'
         . '<tr><th style="background:none;">關聯工程：</th><td>' . h($p ? trim($p['code'] . ' ' . $p['name']) : '') . '</td><th style="background:none;">地點：</th><td>' . h($t['location']) . '</td></tr></table><br/>';
-    echo '<table><tr><th style="width:9mm;">序號</th><th style="width:20mm;">日期</th><th style="width:11mm;">時間</th><th>姓名</th><th>證件編號</th><th>職安卡編號</th><th style="min-width:30mm;">所屬公司</th><th style="width:40mm;">手寫簽名</th></tr>';
+    echo '<table><tr><th style="width:9mm;">序號</th><th style="width:20mm;">日期</th><th style="width:11mm;">時間</th><th>姓名</th><th>電話</th><th>證件編號</th><th>職安卡編號</th><th style="min-width:30mm;">所屬公司</th><th style="width:40mm;">手寫簽名</th></tr>';
     $i = 0;
     foreach ($rows as $r) {
         $sg = preg_match('#^data:image/png;base64,[A-Za-z0-9+/=]+$#', (string)$r['sign_img']) ? '<img src="' . h($r['sign_img']) . '" alt=""/>' : ($r['src'] ? '補登記' : '');
-        echo '<tr><td class="nw">' . (++$i) . '</td><td class="nw">' . h($r['sign_date']) . '</td><td class="nw">' . h(substr($r['created_at'], 11, 5)) . '</td><td class="nw">' . h($r['name']) . '</td><td class="nw">' . h($r['id_no']) . '</td><td class="nw">'
+        echo '<tr><td class="nw">' . (++$i) . '</td><td class="nw">' . h($r['sign_date']) . '</td><td class="nw">' . h(substr($r['created_at'], 11, 5)) . '</td><td class="nw">' . h($r['name']) . '</td><td class="nw">' . h($r['phone']) . '</td><td class="nw">' . h($r['id_no']) . '</td><td class="nw">'
             . h($r['safety_card_no']) . '</td><td>' . h($r['company_name']) . '</td><td class="sg">' . $sg . '</td></tr>';
     }
-    if (!$rows) echo '<tr><td colspan="8" style="text-align:center;color:#888;">沒有簽到記錄</td></tr>';
+    if (!$rows) echo '<tr><td colspan="9" style="text-align:center;color:#888;">沒有簽到記錄</td></tr>';
     echo '</table><p>共 ' . $i . ' 人　　打印時間：' . h(now()) . '</p>';
     $days = db_rows('SELECT id, sign_date, content FROM pm_signin_days WHERE topic_id = ?' . ($from ? ' AND sign_date >= ?' : '') . ($to ? ' AND sign_date <= ?' : '') . ' ORDER BY sign_date',
         array_values(array_filter(array((int)$t['id'], $from, $to))));

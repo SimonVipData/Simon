@@ -113,6 +113,13 @@ if ($act === 'equip_mgr_set') {
     ok('保存成功');
 }
 
+if ($act === 'maint_days') {
+    $v = trim(param('days'));
+    if (!ctype_digit($v) || (int)$v > 3650) fail('提醒天數請填寫 0-3650 的整數');
+    db_q("REPLACE INTO pm_meta (k, v) VALUES ('maint_days', ?)", array((string)(int)$v));
+    ok('保存成功');
+}
+
 if ($act === 'upload_default') {
     $v = upload_mb_param('mb');
     if ($v === null) fail('請填寫默認附件大小');

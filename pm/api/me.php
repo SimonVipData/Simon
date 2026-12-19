@@ -35,6 +35,12 @@ function pm_counts($me) {
     if (menu_on('quality')) {
         $c['quality'] = (int)db_val('SELECT COUNT(*) FROM pm_quality WHERE (assignee_id = ? AND (status = 0 OR notify = 1)) OR (issuer_id = ? AND status = 1)', array($uid, $uid));
     }
+    // 維保合約：到期前提醒天數內（含到期當天）的合約
+    $c['maint'] = 0;
+    if (menu_on('maint')) {
+        $c['maint'] = (int)db_val('SELECT COUNT(*) FROM pm_maint m WHERE m.end_date >= ? AND m.end_date <= ? AND ' . maint_scope_sql('m'),
+            array(date('Y-m-d'), date('Y-m-d', strtotime('+' . maint_days() . ' days'))));
+    }
     $c['total'] = array_sum($c);
     return $c;
 }
@@ -75,10 +81,14 @@ if ($act === 'ping') {
     $GLOBALS['pm_lock_ok'] = true;
     api_guard(false, false);
     $me = current_user();
-    db_q('UPDATE pm_users SET active_at = ? WHERE id = ?', array(now(), $me['id']));
+    // 累計在線時間：按相鄰兩次心跳的間隔累加；間隔超過 3 分鐘視為離線不計，多個標籤頁同時在線只計一次
+    $now = now();
+    db_q('UPDATE pm_users SET online_sec = online_sec + IF(active_at IS NOT NULL AND active_at <= ? AND TIMESTAMPDIFF(SECOND, active_at, ?) <= 180, TIMESTAMPDIFF(SECOND, active_at, ?), 0), active_at = ? WHERE id = ?',
+        array($now, $now, $now, $now, $me['id']));
+    $me['online_sec'] = (int)db_val('SELECT online_sec FROM pm_users WHERE id = ?', array($me['id']));
     require_once __DIR__ . '/../inc/backup.php';
     autobk_tick();
-    json_out(array('ok' => true, 'locked' => !empty($_SESSION['pm_locked']), 'limited' => $me['role_type'] === 'user', 'credits' => (int)$me['credits']) + pm_counts($me));
+    json_out(array('ok' => true, 'locked' => !empty($_SESSION['pm_locked']), 'limited' => $me['role_type'] === 'user', 'credits' => (int)$me['credits'], 'online_sec' => $me['online_sec']) + pm_counts($me));
 }
 
 /** 鎖定界面：鎖定狀態記在會話中，刷新頁面或新開標籤頁仍需輸入密碼 */

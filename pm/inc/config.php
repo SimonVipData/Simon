@@ -61,6 +61,13 @@ define('STEP_SUBMIT', 4);
 /** 業務校驗異常（訊息可直接展示給用戶） */
 class PmError extends Exception {}
 
+/** 秒數顯示為「X 小時 Y 分」 */
+function pm_dur_text($sec) {
+    $sec = max(0, (int)$sec);
+    $h = (int)floor($sec / 3600);
+    return ($h ? $h . ' 小時 ' : '') . (int)floor($sec % 3600 / 60) . ' 分';
+}
+
 function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 }
@@ -98,7 +105,7 @@ function current_user() {
     if ($user !== false) return $user;
     $user = null;
     if (!empty($_SESSION['pm_uid'])) {
-        $sql = 'SELECT u.id,u.username,u.real_name,u.role_id,u.position_id,u.company,u.phone,u.email,u.status,u.credits,u.last_login,u.created_at,
+        $sql = 'SELECT u.id,u.username,u.real_name,u.role_id,u.position_id,u.company,u.phone,u.email,u.status,u.credits,u.online_sec,u.last_login,u.created_at,
                        r.name AS role_name, r.type AS role_type, p.name AS position_name
                 FROM pm_users u LEFT JOIN pm_roles r ON r.id = u.role_id LEFT JOIN pm_positions p ON p.id = u.position_id WHERE u.id = ?';
         $row = db_row($sql, array($_SESSION['pm_uid']));

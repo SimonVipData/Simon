@@ -93,7 +93,8 @@ foreach ($qmAll as $pg => $c) $qmList[] = array('page' => $pg, 'title' => $c['ti
                                     姓名：<?php echo h($user['real_name']); ?><br/>
                                     角色：<?php echo h($user['role_name']); ?><br/>
                                     職位：<?php echo h($user['position_name']); ?><br/>
-                                    類別：<?php echo is_super() ? '超級管理員' : ($admin ? '管理員' : '普通用戶'); ?>
+                                    類別：<?php echo is_super() ? '超級管理員' : ($admin ? '管理員' : '普通用戶'); ?><br/>
+                                    在線時間：<span id="pm_online"><?php echo h(pm_dur_text(isset($user['online_sec']) ? $user['online_sec'] : 0)); ?></span>
                                 </div>
                             </div>
                         </div>

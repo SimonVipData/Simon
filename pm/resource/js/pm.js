@@ -101,14 +101,21 @@ var PM = {
         PM.refreshTodo();
     },
     refreshTodo: function () { PM.ping(); },
+    /** 秒數顯示為「X 小時 Y 分」 */
+    durText: function (sec) {
+        sec = Math.max(0, +sec || 0);
+        var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
+        return (h ? h + ' 小時 ' : '') + m + ' 分';
+    },
     /** 心跳：刷新未讀數與積分；普通用戶積分用完時強制退出 */
     ping: function () {
         $.ajax({url: 'api/me.php', data: {act: 'ping'}, dataType: 'json', global: false, error: $.noop}).done(function (res) {
             if (!res || !res.ok) return;
-            $('#ft_todo').text(res.doc + res.appr + res.notice + (res.reg || 0) + (res.equip || 0) + (res.safety || 0) + (res.quality || 0));
+            $('#ft_todo').text(res.doc + res.appr + res.notice + (res.reg || 0) + (res.equip || 0) + (res.safety || 0) + (res.quality || 0) + (res.maint || 0));
             $('#ft_mail').text(res.mail);
             $('#ft_chat').text(res.chat);
             PM.counts = res;
+            if (res.online_sec !== undefined) $('#pm_online').text(PM.durText(res.online_sec));
             if (res.limited) PM.setCredits(res.credits);
             if (res.locked) PM.lockShow();
         }).fail(function (xhr) {
@@ -270,7 +277,8 @@ var PM = {
     /** 附件鏈接列表（datagrid formatter / 詳情） */
     fileLinks: function (list) {
         return $.map(list || [], function (x) {
-            return '<a href="api/file.php?id=' + x.id + '" title="' + PM.fileSize(x.size) + '">' + PM.esc(x.name) + '</a>';
+            return '<a href="api/file.php?id=' + x.id + '" title="' + PM.fileSize(x.size) + '">' + PM.esc(x.name) + '</a>'
+                + (/\.(pdf|dwg|dxf)$/i.test(x.name || '') ? ' <a href="view.php?name=drawing&f=file:' + x.id + '" target="_blank" title="在「查看圖紙」中打開，可放大縮小、分屏對照" style="color:#1565c0;">[看圖]</a>' : '');
         }).join('<br/>');
     },
     /** 只讀詳情窗口：fields 同 PM.form */
