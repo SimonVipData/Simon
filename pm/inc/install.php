@@ -267,14 +267,27 @@ function pm_schema() {
         // 當天簽到資料：主題創建人按日期補充會議內容、簽到相片和文件（pm_files module = signin_day，field = photo / doc）
         "CREATE TABLE IF NOT EXISTS `pm_signin_days` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `topic_id` INT UNSIGNED NOT NULL, `sign_date` DATE NOT NULL, `content` TEXT NULL,
             `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_sid_day` (`topic_id`, `sign_date`)) $t",
-        // 工程管理 - 維保合約
+        // 工程實務 - 維保合約
         "CREATE TABLE IF NOT EXISTS `pm_maint` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `title` VARCHAR(200) NOT NULL DEFAULT '',
             `contract_no` VARCHAR(100) NOT NULL DEFAULT '', `party` VARCHAR(255) NOT NULL DEFAULT '', `start_date` DATE NOT NULL, `end_date` DATE NOT NULL, `remark` TEXT NULL,
             `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_maint_proj` (`project_id`), KEY `idx_maint_end` (`end_date`)) $t",
+        // 查看圖紙 - 標注：fref = file:ID / doc:ID / docf:ID，page = PDF 頁碼或 DWG 模型(-1) / 布局序號，data = 標注圖形 JSON
+        "CREATE TABLE IF NOT EXISTS `pm_draw_marks` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `fref` VARCHAR(30) NOT NULL DEFAULT '', `page` INT NOT NULL DEFAULT 0, `data` MEDIUMTEXT NULL,
+            `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, PRIMARY KEY (`id`), KEY `idx_dm_f` (`fref`, `page`)) $t",
+        // AI識庫：公司文件索引（status 1 已索引 / 2 無文字 / 3 不支持 / 4 失敗）、文本分段、用戶對話
+        "CREATE TABLE IF NOT EXISTS `pm_ai_docs` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `disk_id` INT UNSIGNED NOT NULL, `file_id` INT UNSIGNED NOT NULL DEFAULT 0, `name` VARCHAR(255) NOT NULL DEFAULT '',
+            `sig` VARCHAR(80) NOT NULL DEFAULT '', `status` TINYINT NOT NULL DEFAULT 0, `chars` INT UNSIGNED NOT NULL DEFAULT 0, `msg` VARCHAR(255) NOT NULL DEFAULT '', `indexed_at` DATETIME NULL,
+            PRIMARY KEY (`id`), UNIQUE KEY `uk_ai_disk` (`disk_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_ai_chunks` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `doc_id` INT UNSIGNED NOT NULL, `seq` INT NOT NULL DEFAULT 0, `body` TEXT NULL,
+            PRIMARY KEY (`id`), KEY `idx_aic_doc` (`doc_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_ai_chats` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `user_id` INT UNSIGNED NOT NULL, `title` VARCHAR(200) NOT NULL DEFAULT '',
+            `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_aich_user` (`user_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_ai_msgs` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `chat_id` INT UNSIGNED NOT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `role` VARCHAR(10) NOT NULL DEFAULT 'user',
+            `content` MEDIUMTEXT NULL, `refs` TEXT NULL, `created_at` DATETIME NOT NULL, PRIMARY KEY (`id`), KEY `idx_aim_chat` (`chat_id`), KEY `idx_aim_user` (`user_id`, `created_at`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '22');
+define('PM_SCHEMA_VER', '23');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {

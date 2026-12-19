@@ -113,6 +113,41 @@ if ($act === 'equip_mgr_set') {
     ok('保存成功');
 }
 
+if ($act === 'ai_get' || $act === 'ai_save' || $act === 'ai_test') require_once __DIR__ . '/../inc/ai.php';
+
+if ($act === 'ai_save') {
+    $url = rtrim(trim(param('url')), '/');
+    $model = trim(param('model'));
+    $key = trim(param('key'));
+    $track = trim(param('track'));
+    if ($url === '') $url = ai_defaults()['url'];
+    if (!preg_match('#^https?://[^\s]+$#i', $url) || strlen($url) > 200) fail('API 地址格式不正確，例如 https://api.deepseek.com');
+    if ($model === '') $model = ai_defaults()['model'];
+    if (!preg_match('/^[\w.:\/-]{1,100}$/', $model)) fail('模型名稱不正確');
+    if (strlen($key) > 250 || preg_match('/\s/', $key)) fail('API Key 格式不正確');
+    if (strlen($track) > 250) fail('Tracking ID 過長');
+    db_q("REPLACE INTO pm_meta (k, v) VALUES ('ai_url', ?), ('ai_model', ?), ('ai_track', ?)", array($url, $model, $track));
+    if ($key !== '') db_q("REPLACE INTO pm_meta (k, v) VALUES ('ai_key', ?)", array($key));
+    if (param('clear_key') === '1') db_q("DELETE FROM pm_meta WHERE k = 'ai_key'");
+    $c = ai_cfg();
+    ok('保存成功', array('key_mask' => ai_mask($c['key'])));
+}
+
+if ($act === 'ai_test') {
+    $c = ai_cfg();
+    if ($c['key'] === '') fail('請先填寫並保存 API Key');
+    $t0 = microtime(true);
+    $ans = ai_chat(array(array('role' => 'user', 'content' => '請只回覆「連接成功」四個字。')), 50);
+    $msg = '連接成功（' . round(microtime(true) - $t0, 1) . ' 秒），模型 ' . $c['model'] . ' 回覆：' . mb_substr($ans, 0, 50, 'UTF-8');
+    if (stripos($c['url'], 'api.deepseek.com') !== false) {
+        try {
+            $b = ai_http('GET', ai_base($c) . '/user/balance', $c['key'], null, 20);
+            if (!empty($b['balance_infos'][0])) $msg .= '；賬戶餘額 ' . $b['balance_infos'][0]['total_balance'] . ' ' . $b['balance_infos'][0]['currency'];
+        } catch (PmError $e) {}
+    }
+    json_out(array('ok' => true, 'msg' => $msg));
+}
+
 if ($act === 'maint_days') {
     $v = trim(param('days'));
     if (!ctype_digit($v) || (int)$v > 3650) fail('提醒天數請填寫 0-3650 的整數');

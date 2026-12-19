@@ -38,10 +38,9 @@ function pm_menus() {
             $item('詢價報價', 'cgx.png', 'quote'),
             $item('設備管理', 'gear.png', 'equip'),
             $item('質量整改', '25102_s.gif', 'quality'),
-        )),
-        array('id' => 'eng', 'title' => '工程管理', 'icon' => 'resource/images/menu/wdgl.gif', 'children' => array(
             $item('維保合約', 'wdgl.gif', 'maint'),
             $item('查看圖紙', 'xzbg.png', 'drawing'),
+            $item('AI識庫', 'reply.gif', 'ai'),
         )),
         array('id' => 'safety', 'title' => '安全管理', 'icon' => 'resource/images/menu/fjx.png', 'children' => array(
             $item('安全整改', 'Icon_24006_s.gif', 'safety'),
@@ -129,7 +128,7 @@ function pm_pages() {
         'office_mail' => array('office_mail', false), 'mail_view' => array('mail_view', false),
         'office_vote' => array('office_vote', false), 'vote_view' => array('vote_view', false),
         'work_calendar' => array('work_calendar', false), 'worklist' => array('worklist', false),
-        'weather' => array('weather', false), 'ledger' => array('ledger', false), 'bq' => array('bq', false), 'quote' => array('quote', false), 'plan' => array('plan', false), 'equip' => array('equip', false), 'safety' => array('safety', false), 'quality' => array('quality', false), 'signin' => array('signin', false), 'maint' => array('maint', false), 'drawing' => array('drawing', false),
+        'weather' => array('weather', false), 'ledger' => array('ledger', false), 'bq' => array('bq', false), 'quote' => array('quote', false), 'plan' => array('plan', false), 'equip' => array('equip', false), 'safety' => array('safety', false), 'quality' => array('quality', false), 'signin' => array('signin', false), 'maint' => array('maint', false), 'drawing' => array('drawing', false), 'ai' => array('ai', false),
         'split' => array('split', false),
         'appr_inquiry' => array('appr_list', false), 'appr_expense' => array('appr_list', false), 'appr_matter' => array('appr_list', false),
         'appr_view' => array('appr_view', false),

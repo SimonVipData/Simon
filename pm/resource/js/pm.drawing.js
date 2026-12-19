@@ -1,4 +1,4 @@
-/* 工程管理 - 查看圖紙：PDF（pdf.js）放大縮小 / 翻頁 / 旋轉，DWG（libredwg-web 解析 + pm.cad.js 繪製），單屏 / 左右 / 上下分屏 */
+/* 工程實務 - 查看圖紙：PDF（pdf.js）放大縮小 / 翻頁 / 旋轉，DWG（libredwg-web 解析 + pm.cad.js 繪製），單屏 / 左右 / 上下 / 4 / 8 / 9 / 16 分屏，標注（保存共享）、測量（距離 / 面積 / 角度，比例校準） */
 var PMDraw = (function ($) {
     'use strict';
     var LIB = 'resource/lib/', pdfP = null, VER = '1';
@@ -36,6 +36,52 @@ var PMDraw = (function ($) {
     function extOf(n) { var m = /\.([a-z0-9]+)$/i.exec(n || ''); return m ? m[1].toLowerCase() : ''; }
     function fsz(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 
+    var TOOLS = {pan: '拖動平移圖紙，滾輪或雙指縮放，雙擊適合窗口', sel: '點擊選中標注或測量，按「刪除」或 Delete 鍵刪除',
+        arrow: '按住拖動畫箭頭', line: '按住拖動畫直線', rect: '按住拖動畫矩形', ellipse: '按住拖動畫圓 / 橢圓', cloud: '按住拖動畫雲線',
+        pen: '按住拖動自由畫線', text: '點擊要放置文字的位置',
+        dist: '按住從起點拖到終點量距離', area: '逐點點擊多邊形頂點，雙擊或點回起點結束', angle: '依次點擊三點：起點、角的頂點、終點',
+        cal: '沿一段已知長度的線（例如尺寸線）拖動，然後輸入它的實際長度'};
+    var DRAG = {arrow: 1, line: 1, rect: 1, ellipse: 1, cloud: 1, pen: 1, dist: 1, cal: 1}, CLICK = {area: 1, angle: 1};
+    var MEAS = {dist: 1, area: 1, angle: 1, cal: 1};
+    var UNITS = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 14: 'dm'}, TO_MM = {mm: 1, cm: 10, dm: 100, m: 1000, 'in': 25.4, ft: 304.8};
+    function dist(a, b) { return Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2)); }
+    function segDist(q, a, b) {
+        var dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l : 0;
+        t = Math.max(0, Math.min(1, t));
+        return dist(q, [a[0] + t * dx, a[1] + t * dy]);
+    }
+    function nfmt(v) {
+        var a = Math.abs(v);
+        if (a >= 1000) return v.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return a >= 100 ? v.toFixed(1) : (a >= 1 ? v.toFixed(2) : (a ? v.toPrecision(3) : '0'));
+    }
+    function cloud(c, a, b) {
+        var x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]);
+        var r = Math.max(4, Math.min(14, Math.min(x1 - x0, y1 - y0) / 4)), pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+        c.moveTo(x0, y0);
+        for (var i = 0; i < 4; i++) {
+            var p = pts[i], q = pts[i + 1], n = Math.max(1, Math.round(dist(p, q) / (2 * r))), dx = (q[0] - p[0]) / n, dy = (q[1] - p[1]) / n;
+            for (var j = 0; j < n; j++) {
+                var sx = p[0] + dx * j, sy = p[1] + dy * j;
+                c.quadraticCurveTo(sx + dx / 2 + dy * 0.9, sy + dy / 2 - dx * 0.9, sx + dx, sy + dy);
+            }
+        }
+    }
+    function label(c, x, y, t) {
+        c.save();
+        c.shadowBlur = 0;
+        c.font = '13px Arial,"Microsoft JhengHei","PingFang TC",sans-serif';
+        var w = c.measureText(t).width + 12;
+        c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(x - w / 2, y - 24, w, 20);
+        c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(t, x, y - 14);
+        c.restore();
+    }
+    function saveBlob(b, name) {
+        var u = URL.createObjectURL(b), l = document.createElement('a');
+        l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+    }
+
     /** 一個看圖窗格 */
     function Pane($host, owner) {
         var me = this;
@@ -43,7 +89,7 @@ var PMDraw = (function ($) {
         this.$el = $('<div class="dv-pane"/>').appendTo($host);
         this.$bar = $('<div class="dv-bar"/>').appendTo(this.$el).html(
             '<a class="dv-b" data-a="sys" title="打開系統中已上傳的圖紙">系統文件</a>' +
-            '<label class="dv-b" title="從本機選擇文件（只在瀏覽器中打開，不會上傳）">本地文件<input type="file" accept=".pdf,.dwg,.dxf" style="display:none;"/></label>' +
+            '<label class="dv-b" title="從本機選擇文件（只在瀏覽器中打開，不會上傳；標注不會保存）">本地文件<input type="file" accept=".pdf,.dwg,.dxf" style="display:none;"/></label>' +
             '<span class="dv-name">未打開圖紙</span>' +
             '<span class="dv-tools">' +
             '<a class="dv-b" data-a="out" title="縮小">－</a><span class="dv-zoom">-</span><a class="dv-b" data-a="in" title="放大">＋</a>' +
@@ -55,11 +101,14 @@ var PMDraw = (function ($) {
             '</span>');
         this.$wrap = $('<div class="dv-view"/>').appendTo(this.$el);
         this.cv = $('<canvas/>').appendTo(this.$wrap)[0];
+        this.ov = $('<canvas class="dv-ov"/>').appendTo(this.$wrap)[0];
+        this.ov.style.cursor = owner.cursor || 'grab';
         this.$msg = $('<div class="dv-msg"/>').appendTo(this.$wrap).html('請點擊「系統文件」或「本地文件」打開 PDF / DWG 圖紙<br/><span>滾輪或雙指縮放，拖動平移，雙擊適合窗口</span>');
         this.view = {s: 1, tx: 0, ty: 0};
-        this.kind = null; this.dark = true; this.rot = 0;
+        this.kind = null; this.dark = true; this.rot = 0; this.lay = -1;
+        this.marks = []; this.meas = []; this.cur = null; this.selm = null; this.hover = null; this.cal = null;
         this.$el.find('.dv-tools').hide();
-        this.$bar.on('click', '.dv-b[data-a]', function () { me.act($(this).data('a')); });
+        this.$bar.on('click', '.dv-b[data-a]', function () { me.owner.activate(me); me.act($(this).data('a')); });
         this.$bar.find('input[type=file]').on('change', function () {
             var f = this.files && this.files[0];
             if (f) me.open({name: f.name, size: f.size, blob: f});
@@ -78,26 +127,57 @@ var PMDraw = (function ($) {
         if (!w || !h) return;
         var ow = this.cw, oh = this.ch;
         this.cw = w; this.ch = h; this.dpr = dpr;
-        this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
-        this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
+        var me = this;
+        $.each([this.cv, this.ov], function (i, c) {
+            c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+            c.style.width = w + 'px'; c.style.height = h + 'px';
+        });
         if (ow && oh) { this.view.tx += (w - ow) / 2; this.view.ty += (h - oh) / 2; }
-        this.redraw(true);
+        if (!this.kind) this.drawOv();
+        me.redraw(true);
     };
     Pane.prototype.bind = function () {
-        var me = this, cv = this.cv, pts = {}, last = null;
+        var me = this, cv = this.ov, pts = {}, last = null, down = null;
         function list() { return Object.keys(pts).map(function (k) { return pts[k]; }); }
+        function pos(e) { var r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
         $(cv).on('pointerdown', function (ev) {
-            var e = ev.originalEvent;
+            var e = ev.originalEvent, q = pos(e);
+            me.owner.activate(me);
+            if (!me.kind) return;
             cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
-            pts[e.pointerId] = {x: e.offsetX, y: e.offsetY};
+            pts[e.pointerId] = q;
             last = null;
+            if (list().length > 1) {
+                if (me.cur && DRAG[me.cur.t]) { me.cur = null; me.drawOv(); }
+                down = null;
+                return;
+            }
+            var t = me.owner.tool;
+            down = {x: q.x, y: q.y, t: t, moved: false};
+            if (DRAG[t]) {
+                var d = me.toDoc(q.x, q.y);
+                me.cur = {t: t, p: t === 'pen' ? d.slice() : d.concat(d), c: me.owner.color, w: me.owner.width};
+                down.draw = true;
+            }
         }).on('pointermove', function (ev) {
-            var e = ev.originalEvent;
-            if (!pts[e.pointerId] || !me.kind) return;
-            pts[e.pointerId] = {x: e.offsetX, y: e.offsetY};
+            var e = ev.originalEvent, q = pos(e);
+            if (!me.kind) return;
+            if (me.cur && CLICK[me.cur.t]) { me.hover = me.toDoc(q.x, q.y); if (!pts[e.pointerId]) me.drawOv(); }
+            if (!pts[e.pointerId]) return;
+            pts[e.pointerId] = q;
+            if (down && Math.abs(q.x - down.x) + Math.abs(q.y - down.y) > 4) down.moved = true;
+            if (down && down.draw && me.cur) {
+                var d = me.toDoc(q.x, q.y), p = me.cur.p;
+                if (me.cur.t === 'pen') {
+                    var lp = me.toScr(p[p.length - 2], p[p.length - 1]);
+                    if (Math.abs(lp[0] - q.x) + Math.abs(lp[1] - q.y) >= 3 && p.length < 40000) p.push(d[0], d[1]);
+                } else { p[2] = d[0]; p[3] = d[1]; }
+                me.drawOv();
+                return;
+            }
             var l = list(), cur;
             if (l.length === 1) cur = {x: l[0].x, y: l[0].y, d: 0};
-            else cur = {x: (l[0].x + l[1].x) / 2, y: (l[0].y + l[1].y) / 2, d: Math.sqrt(Math.pow(l[0].x - l[1].x, 2) + Math.pow(l[0].y - l[1].y, 2))};
+            else cur = {x: (l[0].x + l[1].x) / 2, y: (l[0].y + l[1].y) / 2, d: dist([l[0].x, l[0].y], [l[1].x, l[1].y])};
             if (last && last.n === l.length) {
                 me.view.tx += cur.x - last.x; me.view.ty += cur.y - last.y;
                 if (cur.d && last.d) me.zoomAt(cur.d / last.d, cur.x, cur.y, true);
@@ -105,15 +185,21 @@ var PMDraw = (function ($) {
             }
             last = cur; last.n = l.length;
         }).on('pointerup pointercancel', function (ev) {
-            delete pts[ev.originalEvent.pointerId];
+            var e = ev.originalEvent, q = pos(e), d0 = down;
+            delete pts[e.pointerId];
             last = null;
+            if (!d0 || list().length) return;
+            down = null;
+            if (ev.type === 'pointercancel') { if (d0.draw) { me.cur = null; me.drawOv(); } return; }
+            if (d0.draw) return me.finishDrag();
+            if (!d0.moved) me.click(d0.t, q.x, q.y);
         }).on('wheel', function (ev) {
             var e = ev.originalEvent;
             if (!me.kind) return;
             e.preventDefault();
             var r = cv.getBoundingClientRect();
             me.zoomAt(Math.pow(1.0015, -Math.max(-300, Math.min(300, e.deltaY * (e.deltaMode === 1 ? 30 : 1)))), e.clientX - r.left, e.clientY - r.top);
-        }).on('dblclick', function () { me.fit(); });
+        }).on('dblclick', function () { if (me.owner.tool === 'pan' || me.owner.tool === 'sel') me.fit(); });
         cv.style.touchAction = 'none';
     };
     Pane.prototype.zoomAt = function (k, x, y, noDraw) {
@@ -135,19 +221,22 @@ var PMDraw = (function ($) {
         else if (a === 'bg') { this.dark = !this.dark; this.$bar.find('[data-a=bg]').text(this.dark ? '黑底' : '白底'); this.redraw(true); }
         else if (a === 'dl') {
             if (this.file.url) window.open(this.file.url);
-            else { var u = URL.createObjectURL(this.file.blob), l = document.createElement('a'); l.href = u; l.download = this.file.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); }
+            else saveBlob(this.file.blob, this.file.name);
         }
     };
     Pane.prototype.reset = function () {
         if (this.task) { try { this.task.cancel(); } catch (e) {} this.task = null; }
         if (this.pdf) { try { this.pdf.destroy(); } catch (e) {} }
-        this.pdf = null; this.cad = null; this.kind = null; this.snap = null; this.rot = 0;
+        this.pdf = null; this.cad = null; this.kind = null; this.snap = null; this.rot = 0; this.lay = -1;
+        this.marks = []; this.meas = []; this.cur = null; this.selm = null; this.hover = null; this.cal = null;
         var c = this.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
+        this.drawOv();
     };
     Pane.prototype.open = function (f) {
         var me = this, ext = extOf(f.name), seq = (this.seq = (this.seq || 0) + 1);
         this.reset();
         this.file = f;
+        this.owner.activate(this);
         this.$bar.find('.dv-name').text(f.name).attr('title', f.name + (f.src ? '\n來源：' + f.src : '') + (f.size ? '\n大小：' + fsz(f.size) : ''));
         this.$el.find('.dv-tools').hide();
         if (ext === 'dxf') return this.msg('暫不支持 DXF 格式，請在 AutoCAD 中另存為 DWG 或輸出 PDF 後再查看。<br/><span>可按「下載」用本機軟件打開。</span>'), this.$el.find('.dv-tools').show().find('.dv-pdf,.dv-cad,.dv-zoom,[data-a=in],[data-a=out],[data-a=fit]').hide();
@@ -161,6 +250,11 @@ var PMDraw = (function ($) {
         get.then(function (buf) {
             if (seq !== me.seq) return;
             return ext === 'pdf' ? me.loadPdf(buf, seq) : me.loadDwg(buf, seq);
+        }).then(function () {
+            if (seq !== me.seq || !me.kind) return;
+            me.calInit();
+            me.owner.hint(me);
+            me.loadMarks();
         }).catch(function (e) {
             if (seq !== me.seq) return;
             me.msg('打開失敗：' + PM.esc(e && e.message ? e.message : String(e)));
@@ -192,7 +286,9 @@ var PMDraw = (function ($) {
             var keep = me.pg === n && me.pPage;
             me.pg = n; me.pPage = p; me.snap = null;
             var vp = p.getViewport({scale: 1, rotation: (p.rotate + me.rot) % 360});
-            me.pw = vp.width; me.ph = vp.height;
+            var v0 = p.getViewport({scale: 1, rotation: 0});
+            me.pw = vp.width; me.ph = vp.height; me.W0 = v0.width; me.H0 = v0.height; me.R = (p.rotate + me.rot) % 360;
+            if (!keep) { me.cur = null; me.selm = null; me.hover = null; }
             me.minS = 0.02; me.maxS = 40;
             me.fit();
         });
@@ -217,6 +313,7 @@ var PMDraw = (function ($) {
     };
     Pane.prototype.cadShow = function (i) {
         this.out = i < 0 ? this.cad.model : this.cad.layouts[i].out;
+        this.lay = i; this.cur = null; this.selm = null; this.hover = null;
         this.$bar.find('.dv-lay').val(String(i));
         this.fit();
     };
@@ -244,6 +341,7 @@ var PMDraw = (function ($) {
             me.raf = 0;
             if (me.kind === 'cad') me.drawCad();
             else if (me.kind === 'pdf') me.drawPdf();
+            me.drawOv();
         });
     };
     Pane.prototype.drawPdf = function () {
@@ -303,6 +401,272 @@ var PMDraw = (function ($) {
                 c.restore();
             }
         }
+    };
+    // ---------- 標注 / 測量 ----------
+    /** 當前頁的鍵：PDF 頁碼；DWG 模型 -1 / 布局序號 */
+    Pane.prototype.key = function () { return this.kind === 'pdf' ? this.pg : this.lay; };
+    /** 屏幕坐標 → 圖紙坐標（PDF：未旋轉頁面的點，1/72 英寸；DWG：世界坐標） */
+    Pane.prototype.toDoc = function (x, y) {
+        var v = this.view;
+        if (this.kind === 'cad') return [(x - v.tx) / v.s, (v.ty - y) / v.s];
+        var a = (x - v.tx) / v.s, b = (y - v.ty) / v.s, W = this.W0, H = this.H0;
+        if (this.R === 90) return [b, H - a];
+        if (this.R === 180) return [W - a, H - b];
+        if (this.R === 270) return [W - b, a];
+        return [a, b];
+    };
+    Pane.prototype.toScr = function (x, y) {
+        var v = this.view, a = x, b = y, W = this.W0, H = this.H0;
+        if (this.kind === 'cad') return [v.tx + x * v.s, v.ty - y * v.s];
+        if (this.R === 90) { a = H - y; b = x; } else if (this.R === 180) { a = W - x; b = H - y; } else if (this.R === 270) { a = y; b = W - x; }
+        return [v.tx + a * v.s, v.ty + b * v.s];
+    };
+    Pane.prototype.sp = function (p) {
+        var o = [];
+        for (var i = 0; i + 1 < p.length; i += 2) o.push(this.toScr(p[i], p[i + 1]));
+        return o;
+    };
+    Pane.prototype.calInit = function () {
+        var c = null;
+        try { c = this.file.f ? JSON.parse(localStorage.getItem('pm_dv_cal_' + this.file.f) || 'null') : null; } catch (e) {}
+        if (c && c.k > 0 && TO_MM[c.u]) this.cal = {k: +c.k, u: c.u};
+        else if (this.kind === 'pdf') this.cal = {k: 25.4 / 72, u: 'mm', paper: 1};
+        else this.cal = {k: 1, u: UNITS[this.cad.units] || '', raw: 1};
+    };
+    Pane.prototype.calText = function () {
+        var c = this.cal;
+        if (!c) return '';
+        if (c.paper) return '比例：未設置（按 PDF 圖面尺寸量度，請先按「比例」校準）';
+        if (c.raw) return '單位：' + (c.u ? 'DWG 圖紙單位 ' + c.u : 'DWG 圖紙單位（未指定，可按「比例」校準）');
+        return '比例：已校準，單位 ' + c.u;
+    };
+    Pane.prototype.measText = function (m) {
+        var c = this.cal || {k: 1, u: ''}, p = m.p, u = c.u || '單位', tail = c.paper ? '（圖面）' : '';
+        if (m.t === 'dist' && p.length >= 4) return nfmt(dist([p[0], p[1]], [p[2], p[3]]) * c.k) + ' ' + u + tail;
+        if (m.t === 'angle' && p.length >= 6) {
+            var ax = p[0] - p[2], ay = p[1] - p[3], bx = p[4] - p[2], by = p[5] - p[3], la = Math.sqrt(ax * ax + ay * ay), lb = Math.sqrt(bx * bx + by * by);
+            if (!la || !lb) return '';
+            return (Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / la / lb))) * 180 / Math.PI).toFixed(1) + '°';
+        }
+        if (m.t === 'area' && p.length >= 6) {
+            var A = 0, L = 0, n = p.length / 2;
+            for (var i = 0; i < n; i++) {
+                var j = (i + 1) % n;
+                A += p[i * 2] * p[j * 2 + 1] - p[j * 2] * p[i * 2 + 1];
+                L += dist([p[i * 2], p[i * 2 + 1]], [p[j * 2], p[j * 2 + 1]]);
+            }
+            A = Math.abs(A) / 2 * c.k * c.k; L *= c.k;
+            var at = TO_MM[c.u] && !c.paper ? nfmt(A * TO_MM[c.u] * TO_MM[c.u] / 1e6) + ' m²' : nfmt(A) + ' ' + u + '²' + tail;
+            return '面積 ' + at + '，周長 ' + nfmt(L) + ' ' + u;
+        }
+        return '';
+    };
+    Pane.prototype.drawOv = function () {
+        var c = this.ov.getContext('2d'), dpr = this.dpr || 1, me = this;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, this.ov.width, this.ov.height);
+        if (!this.kind) return;
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var k = this.key();
+        $.each(this.marks, function (i, m) { if (m.k === k) me.shape(c, m, m === me.selm); });
+        $.each(this.meas, function (i, m) { if (m.k === k) me.measure(c, m, m === me.selm); });
+        if (this.cur) { if (MEAS[this.cur.t]) this.measure(c, this.cur, false, true); else this.shape(c, this.cur); }
+    };
+    Pane.prototype.shape = function (c, m, sel) {
+        var P = this.sp(m.p), a = P[0], b = P[P.length - 1], i;
+        if (!a) return;
+        c.save();
+        c.strokeStyle = c.fillStyle = m.c || '#e53935';
+        c.lineWidth = m.w || 2; c.lineJoin = 'round'; c.lineCap = 'round';
+        if (sel) { c.shadowColor = '#00b0ff'; c.shadowBlur = 10; }
+        if (m.t === 'text') {
+            var px = Math.max(3, m.h * this.view.s), ls = String(m.s).split('\n');
+            c.font = 'bold ' + px.toFixed(1) + 'px "Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",Arial,sans-serif';
+            c.textBaseline = 'top';
+            c.lineWidth = Math.max(2, px / 5); c.strokeStyle = 'rgba(255,255,255,.9)';
+            for (i = 0; i < ls.length; i++) { c.strokeText(ls[i], a[0], a[1] + i * px * 1.25); c.fillText(ls[i], a[0], a[1] + i * px * 1.25); }
+            c.restore();
+            return;
+        }
+        c.beginPath();
+        if (m.t === 'rect') c.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+        else if (m.t === 'ellipse') c.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]) / 2, Math.abs(b[1] - a[1]) / 2, 0, 0, Math.PI * 2);
+        else if (m.t === 'cloud') cloud(c, a, b);
+        else { c.moveTo(a[0], a[1]); for (i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]); }
+        c.stroke();
+        if (m.t === 'arrow' && dist(a, b) > 1) {
+            var g = Math.atan2(b[1] - a[1], b[0] - a[0]), L = 10 + (m.w || 2) * 3;
+            c.beginPath(); c.moveTo(b[0], b[1]);
+            c.lineTo(b[0] - L * Math.cos(g - 0.42), b[1] - L * Math.sin(g - 0.42));
+            c.lineTo(b[0] - L * Math.cos(g + 0.42), b[1] - L * Math.sin(g + 0.42));
+            c.closePath(); c.fill();
+        }
+        c.restore();
+    };
+    Pane.prototype.measure = function (c, m, sel, live) {
+        var p = m.p, i;
+        if (live && this.hover && CLICK[m.t]) p = p.concat(this.hover);
+        var P = this.sp(p), col = m.t === 'cal' ? '#ff9800' : '#00c853';
+        if (!P.length) return;
+        c.save();
+        c.strokeStyle = c.fillStyle = col; c.lineWidth = 2;
+        if (sel) { c.shadowColor = '#00b0ff'; c.shadowBlur = 10; }
+        c.setLineDash([7, 4]);
+        c.beginPath(); c.moveTo(P[0][0], P[0][1]);
+        for (i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]);
+        if (m.t === 'area' && P.length > 2) c.closePath();
+        c.stroke(); c.setLineDash([]);
+        if (m.t === 'area' && P.length > 2) { c.globalAlpha = 0.15; c.fill(); c.globalAlpha = 1; }
+        for (i = 0; i < P.length; i++) { c.beginPath(); c.arc(P[i][0], P[i][1], 3.5, 0, Math.PI * 2); c.fill(); }
+        c.restore();
+        var t = m.t === 'cal' ? '' : this.measText({t: m.t, p: p});
+        if (!t) return;
+        if (m.t === 'dist') label(c, (P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2, t);
+        else if (m.t === 'angle') label(c, P[1][0], P[1][1], t);
+        else {
+            var cx = 0, cy = 0;
+            for (i = 0; i < P.length; i++) { cx += P[i][0]; cy += P[i][1]; }
+            label(c, cx / P.length, cy / P.length + 10, t);
+        }
+    };
+    Pane.prototype.hit = function (x, y) {
+        var k = this.key(), all = this.marks.concat(this.meas), best = null, bd = 8, q = [x, y];
+        for (var i = all.length - 1; i >= 0; i--) {
+            var m = all[i], d = Infinity, j;
+            if (m.k !== k) continue;
+            var P = this.sp(m.p);
+            if (m.t === 'text') {
+                var px = m.h * this.view.s, ls = String(m.s).split('\n'), w = 0;
+                for (j = 0; j < ls.length; j++) w = Math.max(w, ls[j].length);
+                if (x >= P[0][0] - 4 && x <= P[0][0] + w * px + 4 && y >= P[0][1] - 4 && y <= P[0][1] + ls.length * px * 1.25 + 4) d = 0;
+            } else {
+                if (m.t === 'rect' || m.t === 'ellipse' || m.t === 'cloud') {
+                    var a = P[0], b = P[1];
+                    P = [a, [b[0], a[1]], b, [a[0], b[1]], a];
+                } else if (m.t === 'area') P = P.concat([P[0]]);
+                for (j = 1; j < P.length; j++) d = Math.min(d, segDist(q, P[j - 1], P[j]));
+            }
+            if (d < bd) { bd = d; best = m; }
+        }
+        return best;
+    };
+    Pane.prototype.click = function (t, x, y) {
+        var me = this, d = this.toDoc(x, y);
+        if (t === 'sel') { this.selm = this.hit(x, y); this.owner.hint(this); this.drawOv(); return; }
+        if (t === 'text') {
+            var col = this.owner.color, w = this.owner.width, h = 16 / this.view.s, k = this.key(), seq = this.seq;
+            $.messager.prompt('文字標注', '請輸入標注文字：', function (s) {
+                s = $.trim(s || '');
+                if (s && seq === me.seq && k === me.key()) me.addMark({t: 'text', p: d, s: s.slice(0, 500), h: h, c: col, w: w});
+            });
+            return;
+        }
+        if (CLICK[t]) {
+            var c = this.cur;
+            if (!c || c.t !== t) c = this.cur = {t: t, p: []};
+            var P = this.sp(c.p), n = P.length;
+            if (t === 'area' && n >= 3 && (dist(P[0], [x, y]) < 10 || dist(P[n - 1], [x, y]) < 6)) return this.finishPoly();
+            if (n && dist(P[n - 1], [x, y]) < 3) return;
+            c.p.push(d[0], d[1]);
+            if (t === 'angle' && c.p.length >= 6) return this.finishPoly();
+            this.hover = d;
+            this.drawOv();
+        }
+    };
+    Pane.prototype.finishPoly = function () {
+        var c = this.cur;
+        this.cur = null; this.hover = null;
+        if (c && c.p.length >= 6) { c.k = this.key(); c.mine = 1; this.meas.push(c); this.owner.undo.push({pane: this, m: c}); }
+        this.drawOv();
+    };
+    Pane.prototype.finishDrag = function () {
+        var c = this.cur;
+        this.cur = null;
+        if (!c) return;
+        var P = this.sp(c.p), len = 0;
+        for (var i = 1; i < P.length; i++) len += dist(P[i - 1], P[i]);
+        if (len < 4) return this.drawOv();
+        if (c.t === 'dist') { c.k = this.key(); c.mine = 1; this.meas.push(c); this.owner.undo.push({pane: this, m: c}); return this.drawOv(); }
+        if (c.t === 'cal') return this.calibrate(c);
+        this.addMark(c);
+    };
+    Pane.prototype.calibrate = function (c) {
+        var me = this, du = dist([c.p[0], c.p[1]], [c.p[2], c.p[3]]), seq = this.seq;
+        this.cur = c; this.drawOv();
+        $.messager.prompt('設置比例', '這段線的實際長度是多少？可帶單位 mm / cm / m / in / ft（不寫默認 mm），例如 5000 或 5 m。填 0 恢復默認。', function (s) {
+            if (me.cur === c) { me.cur = null; me.drawOv(); }
+            if (s === undefined || s === null || seq !== me.seq) return;
+            var m = /^\s*([0-9]+(?:\.[0-9]+)?)\s*(mm|cm|dm|m|in|ft|")?\s*$/i.exec(String(s));
+            if (!m) return PM.alert('請輸入數字，例如 5000 或 5 m');
+            if (!(+m[1] > 0)) {
+                try { if (me.file.f) localStorage.removeItem('pm_dv_cal_' + me.file.f); } catch (e) {}
+                me.cal = null; me.file = $.extend({}, me.file); var f = me.file.f; me.file.f = null; me.calInit(); me.file.f = f;
+            } else {
+                var u = (m[2] || 'mm').toLowerCase();
+                if (u === '"') u = 'in';
+                me.cal = {k: +m[1] / du, u: u};
+                try { if (me.file.f) localStorage.setItem('pm_dv_cal_' + me.file.f, JSON.stringify(me.cal)); } catch (e) {}
+                PM.tip('比例已設置，測量結果按實際尺寸顯示');
+            }
+            me.owner.hint(me);
+            me.drawOv();
+        });
+    };
+    Pane.prototype.loadMarks = function () {
+        var me = this, seq = this.seq, f = this.file && this.file.f;
+        if (!f) return;
+        $.getJSON('api/drawing.php', {act: 'marks', f: f}, function (res) {
+            if (seq !== me.seq || !res || !res.ok) return;
+            var keep = $.grep(me.marks, function (m) { return !m.id; });
+            me.marks = $.map(res.rows, function (r) {
+                return $.extend({}, r.data, {id: r.id, k: r.page, user: r.user, time: r.time, mine: r.mine});
+            }).concat(keep);
+            me.drawOv();
+        });
+    };
+    Pane.prototype.addMark = function (m) {
+        var me = this, k = this.key();
+        var rec = {t: m.t, p: $.map(m.p, function (v) { return Math.round(v * 1e4) / 1e4; }), c: m.c || '#e53935', w: m.w || 2, k: k, mine: 1, user: this.owner.user};
+        if (m.t === 'text') { rec.s = m.s; rec.h = m.h; }
+        this.marks.push(rec);
+        this.owner.undo.push({pane: this, m: rec});
+        this.drawOv();
+        if (!this.file.f) return;
+        var data = {t: rec.t, p: rec.p, c: rec.c, w: rec.w};
+        if (rec.t === 'text') { data.s = rec.s; data.h = rec.h; }
+        rec.saving = 1;
+        $.ajax({url: 'api/drawing.php?act=mark_add', type: 'POST', dataType: 'json', data: {f: this.file.f, page: k, data: JSON.stringify(data)}})
+            .done(function (r) {
+                rec.saving = 0;
+                if (r && r.ok) { rec.id = r.id; rec.user = r.user; rec.time = r.time; if (rec.del) me.delMark(rec); }
+                else { me.dropMark(rec); PM.alert(r && r.msg ? r.msg : '標注保存失敗'); }
+            })
+            .fail(function () { rec.saving = 0; me.dropMark(rec); PM.alert('標注保存失敗，請檢查網絡後重試'); });
+    };
+    Pane.prototype.dropMark = function (m) {
+        this.marks = $.grep(this.marks, function (x) { return x !== m; });
+        this.meas = $.grep(this.meas, function (x) { return x !== m; });
+        if (this.selm === m) this.selm = null;
+        this.drawOv();
+    };
+    Pane.prototype.delMark = function (m) {
+        var me = this;
+        if (MEAS[m.t]) return this.dropMark(m);
+        if (!m.mine) return PM.alert('只能刪除自己的標注（標注人：' + (m.user || '') + '）');
+        this.dropMark(m);
+        if (m.saving) { m.del = true; return; }
+        if (!m.id) return;
+        $.ajax({url: 'api/drawing.php?act=mark_del', type: 'POST', dataType: 'json', data: {id: m.id}})
+            .done(function (r) { if (!r || !r.ok) { PM.alert(r && r.msg ? r.msg : '刪除失敗'); me.loadMarks(); } })
+            .fail(function () { PM.alert('刪除失敗，請檢查網絡後重試'); me.loadMarks(); });
+    };
+    Pane.prototype.png = function () {
+        if (!this.kind) return PM.alert('請先在窗口中打開圖紙');
+        var c = document.createElement('canvas'), x = c.getContext('2d'), name = (this.file.name || 'drawing').replace(/\.[^.]+$/, '');
+        c.width = this.cv.width; c.height = this.cv.height;
+        x.drawImage(this.cv, 0, 0); x.drawImage(this.ov, 0, 0);
+        name += this.kind === 'pdf' ? '_第' + this.pg + '頁' : '';
+        c.toBlob(function (b) { if (b) saveBlob(b, name + '_標注.png'); }, 'image/png');
     };
     function mul(m, n) {
         return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
@@ -382,34 +746,102 @@ var PMDraw = (function ($) {
         c.restore();
     }
 
-    /** 看圖工作區：layout 1 單屏 / h 左右分屏 / v 上下分屏 */
+    /** 看圖工作區：單屏 / 左右 / 上下 / 4 / 8 / 9 / 16 分屏；工具欄的標注、測量作用於當前窗格（藍框） */
+    var LAYS = {'1': [1, 1], h: [2, 1], v: [1, 2], '4': [2, 2], '8': [4, 2], '9': [3, 3], '16': [4, 4]};
     function init(root, opt) {
-        if (opt && opt.ver) VER = opt.ver;
-        var $r = $(root), $panes = $r.find('.dv-panes'), panes = [], owner = {};
+        opt = opt || {};
+        if (opt.ver) VER = opt.ver;
+        var $r = $(root), $panes = $r.find('.dv-panes'), panes = [], cur = '1';
+        var owner = {tool: 'pan', cursor: 'grab', color: '#e53935', width: 2, user: opt.user || '', undo: [], active: null};
         owner.pick = function (cb) { picker(cb); };
-        panes.push(new Pane($panes, owner));
+        owner.activate = function (p) {
+            if (owner.active === p) return;
+            if (owner.active) owner.active.$el.removeClass('on');
+            owner.active = p;
+            p.$el.addClass('on');
+            owner.hint(p);
+        };
+        owner.hint = function (p) {
+            if (p !== owner.active) return;
+            var t = TOOLS[owner.tool] || '', m = p && p.selm;
+            if (MEAS[owner.tool] && p && p.kind) t += '　' + p.calText();
+            if (owner.tool === 'sel' && m) t = MEAS[m.t] ? '已選中測量：' + p.measText(m) : '已選中標注' + (m.user ? '，標注人：' + m.user : '') + (m.time ? '（' + m.time + '）' : '') + (m.mine ? '' : '，不能刪除');
+            $r.find('.dv-hint').text(t);
+        };
+        function add() { var p = new Pane($panes, owner); panes.push(p); return p; }
+        owner.activate(add());
         function layout(l) {
-            if (l !== '1' && panes.length < 2) panes.push(new Pane($panes, owner));
-            $panes.removeClass('dv-l1 dv-lh dv-lv').addClass('dv-l' + l);
-            $r.find('[data-lay]').removeClass('on').filter('[data-lay=' + l + ']').addClass('on');
+            if (!LAYS[l]) l = '1';
+            cur = l;
+            var g = LAYS[l].slice(), n = g[0] * g[1];
+            if (l === '8' && $r.width() < $r.height()) g = [2, 4];
+            while (panes.length < n) add();
+            $panes.css({gridTemplateColumns: 'repeat(' + g[0] + ',minmax(0,1fr))', gridTemplateRows: 'repeat(' + g[1] + ',minmax(0,1fr))'});
+            $.each(panes, function (i, p) { p.$el.toggle(i < n); });
+            if ($.inArray(owner.active, panes) >= n) owner.activate(panes[0]);
+            $panes.toggleClass('dv-many', n > 4);
+            $r.find('[data-lay]').removeClass('on').filter('[data-lay="' + l + '"]').addClass('on');
             try { localStorage.setItem('pm_dv_lay', l); } catch (e) {}
             setTimeout(function () { $.each(panes, function (i, p) { p.resize(); }); }, 0);
         }
+        function tool(t) {
+            owner.tool = t;
+            owner.cursor = t === 'pan' ? 'grab' : (t === 'sel' ? 'default' : 'crosshair');
+            $r.find('[data-t]').removeClass('on').filter('[data-t="' + t + '"]').addClass('on');
+            $.each(panes, function (i, p) {
+                p.ov.style.cursor = owner.cursor;
+                if (p.cur || p.hover || (t !== 'sel' && p.selm)) { p.cur = null; p.hover = null; if (t !== 'sel') p.selm = null; p.drawOv(); }
+            });
+            owner.hint(owner.active);
+        }
+        function undo() {
+            while (owner.undo.length) {
+                var u = owner.undo.pop();
+                if ($.inArray(u.m, u.pane.marks) >= 0 || $.inArray(u.m, u.pane.meas) >= 0) { u.pane.delMark(u.m); return; }
+            }
+            PM.tip('沒有可撤銷的操作');
+        }
+        function del() {
+            var p = owner.active;
+            if (!p || !p.selm) return PM.alert('請先用「選擇」工具點擊要刪除的標注或測量');
+            p.delMark(p.selm);
+            owner.hint(p);
+        }
         $r.on('click', '[data-lay]', function () { layout(String($(this).data('lay'))); });
+        $r.on('click', '[data-t]', function () { tool(String($(this).data('t'))); });
+        $r.on('change', '.dv-col', function () { owner.color = /^#[0-9a-f]{6}$/i.test(this.value) ? this.value : '#e53935'; });
+        $r.on('change', '.dv-lw', function () { owner.width = +this.value || 2; });
+        $r.on('click', '[data-x]', function () {
+            var x = $(this).data('x'), p = owner.active;
+            if (x === 'undo') undo();
+            else if (x === 'del') del();
+            else if (x === 'mclr') { if (p) { p.meas = []; if (p.selm && MEAS[p.selm.t]) p.selm = null; p.cur = null; p.drawOv(); } }
+            else if (x === 'png') { if (p) p.png(); }
+        });
         $r.on('click', '[data-dv=fs]', function () {
             var el = $r[0];
             if (document.fullscreenElement) document.exitFullscreen();
             else if (el.requestFullscreen) el.requestFullscreen();
         });
+        $(document).on('keydown.pmdv', function (e) {
+            if (!$.contains(document.documentElement, $r[0])) return $(document).off('keydown.pmdv');
+            if (!$r.is(':visible') || $(e.target).is('input,textarea,select') || $('.messager-window:visible').length) return;
+            if (e.keyCode === 27) tool(owner.tool);
+            else if (e.keyCode === 46 && owner.active && owner.active.selm) del();
+            else if (e.keyCode === 90 && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+        });
+        $(window).on('resize', function () { if (cur === '8') layout(cur); });
         var saved = null;
         try { saved = localStorage.getItem('pm_dv_lay'); } catch (e) {}
-        var files = opt && opt.files ? opt.files : [];
-        layout(files.length > 1 ? 'h' : (saved && /^(1|h|v)$/.test(saved) && !$('body').hasClass('pm-mobile') ? saved : '1'));
-        $.each(files, function (i, f) {
+        var files = opt.files || [], nf = files.length;
+        layout(nf > 1 ? (nf === 2 ? 'h' : (nf <= 4 ? '4' : (nf <= 8 ? '8' : (nf <= 9 ? '9' : '16')))) : (saved && LAYS[saved] && !$('body').hasClass('pm-mobile') ? saved : '1'));
+        $.each(files.slice(0, 16), function (i, f) {
             $.getJSON('api/drawing.php', {act: 'info', f: f}, function (res) {
                 if (res && res.ok) panes[i].open(res.file); else panes[i].msg(PM.esc(res && res.msg ? res.msg : '文件不存在'));
             });
         });
+        tool('pan');
+        if (files.length) owner.activate(panes[0]);
     }
 
     /** 系統文件選擇窗口 */

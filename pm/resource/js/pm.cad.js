@@ -344,7 +344,8 @@
             layouts.push({name: nm ? nm.name : b.name, order: nm ? nm.order : 99, out: out});
         });
         layouts.sort(function (a, b) { return a.order - b.order; });
-        return {model: model, layouts: layouts, stats: stats};
+        var hd = db.header || {}, un = hd.INSUNITS !== undefined ? hd.INSUNITS : hd.insunits;
+        return {model: model, layouts: layouts, stats: stats, units: +un || 0};
     }
 
     /** 計算「適合窗口」範圍：圖元中心取 5%–95% 分位並向外擴大一倍，只合併中心落在其中的圖元範圍，避免遠處零星圖元把圖紙縮得很小 */
