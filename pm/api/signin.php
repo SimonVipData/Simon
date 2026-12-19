@@ -311,7 +311,7 @@ if ($act === 'print') {
     si_page_head($t['title'] . ' 簽到表');
     echo '<h1>當天簽到表</h1></div><table class="info"><tr><th style="width:22mm;background:none;">簽到主題：</th><td>' . h($t['title']) . '</td><th style="width:22mm;background:none;">簽到日期：</th><td>' . h($range ?: '全部') . '</td></tr>'
         . '<tr><th style="background:none;">關聯工程：</th><td>' . h($p ? trim($p['code'] . ' ' . $p['name']) : '') . '</td><th style="background:none;">地點：</th><td>' . h($t['location']) . '</td></tr></table><br/>';
-    echo '<table><tr><th style="width:9mm;">序號</th><th style="width:20mm;">日期</th><th style="width:11mm;">時間</th><th>姓名</th><th>證件編號</th><th>職安卡編號</th><th>所屬公司</th><th style="width:46mm;">手寫簽名</th></tr>';
+    echo '<table><tr><th style="width:9mm;">序號</th><th style="width:20mm;">日期</th><th style="width:11mm;">時間</th><th>姓名</th><th>證件編號</th><th>職安卡編號</th><th style="min-width:30mm;">所屬公司</th><th style="width:40mm;">手寫簽名</th></tr>';
     $i = 0;
     foreach ($rows as $r) {
         $sg = preg_match('#^data:image/png;base64,[A-Za-z0-9+/=]+$#', (string)$r['sign_img']) ? '<img src="' . h($r['sign_img']) . '" alt=""/>' : ($r['src'] ? '補登記' : '');
