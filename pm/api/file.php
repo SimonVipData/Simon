@@ -50,6 +50,8 @@ if ($f) {
     } elseif ($m === 'quality') {
         $qp = db_row('SELECT project_id, assignee_id, issuer_id FROM pm_quality WHERE id = ?', array($rid));
         $allow = menu_on('quality') && $qp && (can_see_project($qp['project_id']) || in_array((int)$me['id'], array((int)$qp['assignee_id'], (int)$qp['issuer_id']), true));
+    } elseif ($m === 'signin_day') {
+        $allow = menu_on('signin') && (bool)db_val('SELECT 1 FROM pm_signin_days d JOIN pm_signin_topics t ON t.id = d.topic_id WHERE d.id = ? AND ' . signin_scope_sql('t'), array($rid));
     } elseif ($m === 'site_logo') {
         $allow = true;
     } elseif ($m === 'cover_header') {

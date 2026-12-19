@@ -254,10 +254,23 @@ function pm_schema() {
             PRIMARY KEY (`id`), UNIQUE KEY `uk_quality_sn` (`sn`), KEY `idx_quality_proj` (`project_id`, `status`), KEY `idx_quality_asg` (`assignee_id`, `status`), KEY `idx_quality_iss` (`issuer_id`, `status`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_quality_logs` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `quality_id` INT UNSIGNED NOT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `action` VARCHAR(20) NOT NULL DEFAULT '', `note` VARCHAR(1000) NOT NULL DEFAULT '', `created_at` DATETIME NOT NULL, PRIMARY KEY (`id`), KEY `idx_ql_quality` (`quality_id`)) $t",
+        // 當天簽到：主題（token 為二維碼公開鏈接）及簽到記錄（src 0 掃碼 / 1 補登記，sign_img 為手寫簽名 PNG data URL）
+        "CREATE TABLE IF NOT EXISTS `pm_signin_topics` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `token` VARCHAR(32) NOT NULL, `title` VARCHAR(200) NOT NULL DEFAULT '',
+            `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `location` VARCHAR(200) NOT NULL DEFAULT '', `remark` TEXT NULL, `date_from` DATE NULL, `date_to` DATE NULL,
+            `active` TINYINT NOT NULL DEFAULT 1, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL,
+            PRIMARY KEY (`id`), UNIQUE KEY `uk_signin_token` (`token`), KEY `idx_signin_user` (`user_id`), KEY `idx_signin_proj` (`project_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_signins` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `topic_id` INT UNSIGNED NOT NULL, `sign_date` DATE NOT NULL,
+            `name` VARCHAR(60) NOT NULL DEFAULT '', `id_no` VARCHAR(60) NOT NULL DEFAULT '', `safety_card_no` VARCHAR(100) NOT NULL DEFAULT '', `company_name` VARCHAR(255) NOT NULL DEFAULT '',
+            `labor_id` INT UNSIGNED NOT NULL DEFAULT 0, `sign_img` MEDIUMTEXT NULL, `remark` VARCHAR(500) NOT NULL DEFAULT '', `src` TINYINT NOT NULL DEFAULT 0, `ip` VARCHAR(45) NOT NULL DEFAULT '',
+            `edit_user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL,
+            PRIMARY KEY (`id`), KEY `idx_si_topic` (`topic_id`, `sign_date`)) $t",
+        // 當天簽到資料：主題創建人按日期補充會議內容、簽到相片和文件（pm_files module = signin_day，field = photo / doc）
+        "CREATE TABLE IF NOT EXISTS `pm_signin_days` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `topic_id` INT UNSIGNED NOT NULL, `sign_date` DATE NOT NULL, `content` TEXT NULL,
+            `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_sid_day` (`topic_id`, `sign_date`)) $t",
     );
 }
 
-define('PM_SCHEMA_VER', '20');
+define('PM_SCHEMA_VER', '21');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {

@@ -7,7 +7,7 @@ function panel_menu_defs() {
         'project' => '工程信息', 'doc_mine' => '我的文件', 'doc_todo' => '待辦審批', 'doc_done' => '已辦審批', 'doc_all' => '全部文件',
         'office_remind' => '消息提醒', 'office_chat' => '即時溝通', 'office_mail' => '內部郵件', 'office_vote' => '投票',
         'note' => '記事本', 'todo' => '待辦事項', 'worklist' => '工作清單', 'work_calendar' => '工程日曆', 'customer' => '客戶管理',
-        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單', 'quote' => '詢價報價', 'plan' => '施工計劃', 'equip' => '設備管理', 'quality' => '質量整改', 'safety' => '安全整改',
+        'material' => '材料管理', 'sub' => '分包管理', 'labor' => '勞工管理', 'ledger' => '項目帳本', 'bq' => '工程量清單', 'quote' => '詢價報價', 'plan' => '施工計劃', 'equip' => '設備管理', 'quality' => '質量整改', 'safety' => '安全整改', 'signin' => '當天簽到',
         'appr_inquiry' => '詢價審批', 'appr_expense' => '費用審批', 'appr_matter' => '事項審批',
         'disk_personal' => '個人文件', 'disk_share' => '共享文件', 'disk_company' => '公司文件', 'forum' => '工程論壇',
         'weather' => '天氣預測', 'split' => '分屏',
@@ -214,3 +214,33 @@ function quality_scope_sql($a) {
     $pids = (array)my_project_ids();
     return '(' . ($pids ? "$a.project_id IN (" . implode(',', array_map('intval', $pids)) . ') OR ' : '') . "$a.assignee_id = $uid OR $a.issuer_id = $uid)";
 }
+
+/** 當天簽到主題可見範圍：管理員全部；其他用戶為自己創建的主題，以及所屬工程的主題 */
+function signin_scope_sql($a) {
+    if (is_admin()) return '1=1';
+    $me = current_user();
+    $pids = (array)my_project_ids();
+    return '(' . ($pids ? "($a.project_id > 0 AND $a.project_id IN (" . implode(',', array_map('intval', $pids)) . ')) OR ' : '') . "$a.user_id = " . (int)$me['id'] . ')';
+}
+
+/** 簽到二維碼使用的公開網址（手機須能訪問）：管理員可設定；未設定時內網 IP / localhost 訪問默認為 smopro.net */
+function signin_base_url() {
+    $v = (string)db_val("SELECT v FROM pm_meta WHERE k = 'signin_base'");
+    if ($v !== '') return rtrim($v, '/') . '/';
+    $dir = str_replace('\\', '/', dirname(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/'));
+    $dir = rtrim(preg_replace('#/api$#', '', $dir), '/');
+    $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+    if ($host === '' || preg_match('/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/', $host)) return 'https://smopro.net' . $dir . '/';
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') || isset($_SERVER['HTTP_CF_VISITOR']);
+    return ($https ? 'https' : 'http') . '://' . $host . $dir . '/';
+}
+
+/** 證件號碼部分隱藏：保留前 2 位和後 2 位 */
+function signin_mask($s) {
+    $s = (string)$s;
+    $n = mb_strlen($s);
+    if ($n === 0) return '';
+    if ($n <= 4) return mb_substr($s, 0, 1) . str_repeat('*', $n - 1);
+    return mb_substr($s, 0, 2) . str_repeat('*', $n - 4) . mb_substr($s, -2);
+}
+

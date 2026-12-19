@@ -41,6 +41,7 @@ function pm_menus() {
         )),
         array('id' => 'safety', 'title' => '安全管理', 'icon' => 'resource/images/menu/fjx.png', 'children' => array(
             $item('安全整改', 'Icon_24006_s.gif', 'safety'),
+            $item('當天簽到', 'mail_edit.png', 'signin'),
         )),
         array('id' => 'appr', 'title' => '內部審批', 'icon' => 'resource/images/menu/wdgl.gif', 'children' => array(
             $item('詢價審批', '24001_s.gif', 'appr_inquiry'),
@@ -124,7 +125,7 @@ function pm_pages() {
         'office_mail' => array('office_mail', false), 'mail_view' => array('mail_view', false),
         'office_vote' => array('office_vote', false), 'vote_view' => array('vote_view', false),
         'work_calendar' => array('work_calendar', false), 'worklist' => array('worklist', false),
-        'weather' => array('weather', false), 'ledger' => array('ledger', false), 'bq' => array('bq', false), 'quote' => array('quote', false), 'plan' => array('plan', false), 'equip' => array('equip', false), 'safety' => array('safety', false), 'quality' => array('quality', false),
+        'weather' => array('weather', false), 'ledger' => array('ledger', false), 'bq' => array('bq', false), 'quote' => array('quote', false), 'plan' => array('plan', false), 'equip' => array('equip', false), 'safety' => array('safety', false), 'quality' => array('quality', false), 'signin' => array('signin', false),
         'split' => array('split', false),
         'appr_inquiry' => array('appr_list', false), 'appr_expense' => array('appr_list', false), 'appr_matter' => array('appr_list', false),
         'appr_view' => array('appr_view', false),

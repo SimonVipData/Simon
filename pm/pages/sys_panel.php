@@ -13,7 +13,7 @@ $menuGroups = array(
     '內部審批' => array('appr_inquiry', 'appr_expense', 'appr_matter'),
     '網盤資料' => array('disk_personal', 'disk_share', 'disk_company'),
     '工程輔助' => array('weather', 'split'),
-    '安全管理' => array('safety'),
+    '安全管理' => array('safety', 'signin'),
     '工程論壇' => array('forum'),
 );
 $menuNames = panel_menu_defs();
