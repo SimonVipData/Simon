@@ -6,7 +6,7 @@ require_once __DIR__ . '/../inc/docfile.php';
 $act = param('act', 'list');
 
 function doc_allowed_ext() {
-    return array('pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'dwg', 'dxf', 'jpg', 'jpeg', 'png', 'gif', 'zip', 'rar', '7z', 'txt', 'csv');
+    return array('pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'dwg', 'dxf', 'skp', 'jpg', 'jpeg', 'png', 'gif', 'zip', 'rar', '7z', 'txt', 'csv');
 }
 
 /** 保存上傳附件，返回 array(file_name, file_path, file_size)；無上傳返回 null */

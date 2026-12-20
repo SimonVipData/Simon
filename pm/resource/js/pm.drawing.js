@@ -1,4 +1,4 @@
-/* 工程實務 - 查看圖紙：PDF（pdf.js）放大縮小 / 翻頁 / 旋轉，DWG（libredwg-web 解析 + pm.cad.js 繪製），單屏 / 左右 / 上下 / 4 / 8 / 9 / 16 分屏，標注（保存共享）、測量（距離 / 面積 / 角度，比例校準） */
+/* 工程實務 - 查看圖紙：PDF（pdf.js）放大縮小 / 翻頁 / 旋轉，DWG（libredwg-web 解析 + pm.cad.js 繪製），SketchUp SKP（iframe 內 OpenSKP + three.js 3D 顯示），單屏 / 左右 / 上下 / 4 / 8 / 9 / 16 分屏，標注（保存共享）、測量（距離 / 面積 / 角度，比例校準） */
 var PMDraw = (function ($) {
     'use strict';
     var LIB = 'resource/lib/', pdfP = null, VER = '1';
@@ -41,6 +41,9 @@ var PMDraw = (function ($) {
         pen: '按住拖動自由畫線', text: '點擊要放置文字的位置',
         dist: '按住從起點拖到終點量距離', area: '逐點點擊多邊形頂點，雙擊或點回起點結束', angle: '依次點擊三點：起點、角的頂點、終點',
         cal: '沿一段已知長度的線（例如尺寸線）拖動，然後輸入它的實際長度'};
+    var TOOLS3D = {pan: '3D 模型：左鍵拖動旋轉，右鍵或 Shift + 拖動平移，滾輪縮放；手機單指旋轉、雙指縮放平移；雙擊回到全景',
+        dist: '3D 測量距離：依次點擊兩點（靠近角點時自動吸附，綠框），拖動仍可旋轉模型', angle: '3D 測量角度：依次點擊三點：起點、角的頂點、終點'};
+    TOOLS3D.sel = TOOLS3D.pan;
     var DRAG = {arrow: 1, line: 1, rect: 1, ellipse: 1, cloud: 1, pen: 1, dist: 1, cal: 1}, CLICK = {area: 1, angle: 1};
     var MEAS = {dist: 1, area: 1, angle: 1, cal: 1};
     var UNITS = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 14: 'dm'}, TO_MM = {mm: 1, cm: 10, dm: 100, m: 1000, 'in': 25.4, ft: 304.8};
@@ -89,7 +92,7 @@ var PMDraw = (function ($) {
         this.$el = $('<div class="dv-pane"/>').appendTo($host);
         this.$bar = $('<div class="dv-bar"/>').appendTo(this.$el).html(
             '<a class="dv-b" data-a="sys" title="打開系統中已上傳的圖紙">系統文件</a>' +
-            '<label class="dv-b" title="從本機選擇文件（只在瀏覽器中打開，不會上傳；標注不會保存）">本地文件<input type="file" accept=".pdf,.dwg,.dxf" style="display:none;"/></label>' +
+            '<label class="dv-b" title="從本機選擇文件（只在瀏覽器中打開，不會上傳；標注不會保存）">本地文件<input type="file" accept=".pdf,.dwg,.dxf,.skp" style="display:none;"/></label>' +
             '<span class="dv-name">未打開圖紙</span>' +
             '<span class="dv-tools">' +
             '<a class="dv-b" data-a="out" title="縮小">－</a><span class="dv-zoom">-</span><a class="dv-b" data-a="in" title="放大">＋</a>' +
@@ -97,13 +100,15 @@ var PMDraw = (function ($) {
             '<span class="dv-pdf"><a class="dv-b" data-a="prev" title="上一頁">◀</a><input class="dv-pg" type="text"/>/<span class="dv-pgn">1</span><a class="dv-b" data-a="next" title="下一頁">▶</a>' +
             '<a class="dv-b" data-a="rot" title="順時針旋轉 90°">旋轉</a></span>' +
             '<span class="dv-cad"><select class="dv-lay" title="模型 / 布局"></select><a class="dv-b" data-a="bg" title="切換黑底 / 白底">黑底</a></span>' +
+            '<span class="dv-skp"><select class="dv-sv" title="標準視圖"><option value="">視圖…</option><option value="iso">等軸</option><option value="top">頂視</option><option value="front">前視</option><option value="back">後視</option><option value="left">左視</option><option value="right">右視</option></select>' +
+            '<select class="dv-sc" title="SketchUp 場景"></select><a class="dv-b" data-a="bg" title="切換白底 / 黑底">白底</a></span>' +
             '<a class="dv-b" data-a="dl" title="下載原文件">下載</a>' +
             '</span>');
         this.$wrap = $('<div class="dv-view"/>').appendTo(this.$el);
         this.cv = $('<canvas/>').appendTo(this.$wrap)[0];
         this.ov = $('<canvas class="dv-ov"/>').appendTo(this.$wrap)[0];
         this.ov.style.cursor = owner.cursor || 'grab';
-        this.$msg = $('<div class="dv-msg"/>').appendTo(this.$wrap).html('請點擊「系統文件」或「本地文件」打開 PDF / DWG 圖紙<br/><span>滾輪或雙指縮放，拖動平移，雙擊適合窗口</span>');
+        this.$msg = $('<div class="dv-msg"/>').appendTo(this.$wrap).html('請點擊「系統文件」或「本地文件」打開 PDF / DWG 圖紙或 SketchUp（SKP）模型<br/><span>滾輪或雙指縮放，拖動平移，雙擊適合窗口</span>');
         this.view = {s: 1, tx: 0, ty: 0};
         this.kind = null; this.dark = true; this.rot = 0; this.lay = -1;
         this.marks = []; this.meas = []; this.cur = null; this.selm = null; this.hover = null; this.cal = null;
@@ -116,6 +121,8 @@ var PMDraw = (function ($) {
         });
         this.$bar.find('.dv-pg').on('change', function () { me.page(parseInt(this.value, 10) || 1); });
         this.$bar.find('.dv-lay').on('change', function () { me.cadShow(+this.value); });
+        this.$bar.find('.dv-sv').on('change', function () { if (this.value) me.post({cmd: 'view', v: this.value}); this.value = ''; });
+        this.$bar.find('.dv-sc').on('change', function () { if (this.value !== '') me.post({cmd: 'scene', i: +this.value}); this.value = ''; });
         this.bind();
         this.ro = window.ResizeObserver ? new ResizeObserver(function () { me.resize(); }) : null;
         if (this.ro) this.ro.observe(this.$wrap[0]); else $(window).on('resize', function () { me.resize(); });
@@ -212,13 +219,19 @@ var PMDraw = (function ($) {
         var me = this;
         if (a === 'sys') return this.owner.pick(function (f) { me.open(f); });
         if (!this.kind) return;
+        if (this.kind === 'skp' && a !== 'dl') {
+            if (a === 'in' || a === 'out') this.post({cmd: 'zoom', k: a === 'in' ? 1.25 : 0.8});
+            else if (a === 'fit') this.post({cmd: 'fit'});
+            else if (a === 'bg') { this.dark3 = !this.dark3; this.$bar.find('.dv-skp [data-a=bg]').text(this.dark3 ? '黑底' : '白底'); this.post({cmd: 'bg', dark: this.dark3}); }
+            return;
+        }
         if (a === 'in') this.zoomAt(1.25, this.cw / 2, this.ch / 2);
         else if (a === 'out') this.zoomAt(0.8, this.cw / 2, this.ch / 2);
         else if (a === 'fit') this.fit();
         else if (a === 'prev') this.page(this.pg - 1);
         else if (a === 'next') this.page(this.pg + 1);
         else if (a === 'rot') { this.rot = (this.rot + 90) % 360; this.page(this.pg); }
-        else if (a === 'bg') { this.dark = !this.dark; this.$bar.find('[data-a=bg]').text(this.dark ? '黑底' : '白底'); this.redraw(true); }
+        else if (a === 'bg') { this.dark = !this.dark; this.$bar.find('.dv-cad [data-a=bg]').text(this.dark ? '黑底' : '白底'); this.redraw(true); }
         else if (a === 'dl') {
             if (this.file.url) window.open(this.file.url);
             else saveBlob(this.file.blob, this.file.name);
@@ -229,6 +242,7 @@ var PMDraw = (function ($) {
         if (this.pdf) { try { this.pdf.destroy(); } catch (e) {} }
         this.pdf = null; this.cad = null; this.kind = null; this.snap = null; this.rot = 0; this.lay = -1;
         this.marks = []; this.meas = []; this.cur = null; this.selm = null; this.hover = null; this.cal = null;
+        if (this.$fr) { $(window).off('message.' + this.fid); this.$fr.remove(); this.$fr = null; $([this.cv, this.ov]).show(); }
         var c = this.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
         this.drawOv();
     };
@@ -239,8 +253,8 @@ var PMDraw = (function ($) {
         this.owner.activate(this);
         this.$bar.find('.dv-name').text(f.name).attr('title', f.name + (f.src ? '\n來源：' + f.src : '') + (f.size ? '\n大小：' + fsz(f.size) : ''));
         this.$el.find('.dv-tools').hide();
-        if (ext === 'dxf') return this.msg('暫不支持 DXF 格式，請在 AutoCAD 中另存為 DWG 或輸出 PDF 後再查看。<br/><span>可按「下載」用本機軟件打開。</span>'), this.$el.find('.dv-tools').show().find('.dv-pdf,.dv-cad,.dv-zoom,[data-a=in],[data-a=out],[data-a=fit]').hide();
-        if (ext !== 'pdf' && ext !== 'dwg') return this.msg('只支持 PDF 和 DWG 文件');
+        if (ext === 'dxf') return this.msg('暫不支持 DXF 格式，請在 AutoCAD 中另存為 DWG 或輸出 PDF 後再查看。<br/><span>可按「下載」用本機軟件打開。</span>'), this.$el.find('.dv-tools').show().find('.dv-pdf,.dv-cad,.dv-skp,.dv-zoom,[data-a=in],[data-a=out],[data-a=fit]').hide();
+        if (ext !== 'pdf' && ext !== 'dwg' && ext !== 'skp') return this.msg('只支持 PDF、DWG 圖紙和 SketchUp（SKP）模型');
         this.msg('正在讀取文件…');
         var get = f.blob ? f.blob.arrayBuffer() : fetch(f.url, {credentials: 'same-origin'}).then(function (r) {
             var ct = r.headers.get('Content-Type') || '';
@@ -249,9 +263,10 @@ var PMDraw = (function ($) {
         });
         get.then(function (buf) {
             if (seq !== me.seq) return;
-            return ext === 'pdf' ? me.loadPdf(buf, seq) : me.loadDwg(buf, seq);
+            return ext === 'pdf' ? me.loadPdf(buf, seq) : (ext === 'skp' ? me.loadSkp(buf, seq) : me.loadDwg(buf, seq));
         }).then(function () {
             if (seq !== me.seq || !me.kind) return;
+            if (me.kind === 'skp') return me.owner.hint(me);
             me.calInit();
             me.owner.hint(me);
             me.loadMarks();
@@ -269,7 +284,7 @@ var PMDraw = (function ($) {
         }).then(function (pdf) {
             if (seq !== me.seq) return pdf.destroy();
             me.pdf = pdf; me.kind = 'pdf';
-            me.$el.find('.dv-tools').show().find('.dv-cad').hide().end().find('.dv-pdf,.dv-zoom,[data-a]').show();
+            me.$el.find('.dv-tools').show().find('.dv-cad,.dv-skp').hide().end().find('.dv-pdf,.dv-zoom,[data-a]').show();
             me.$bar.find('.dv-pgn').text(pdf.numPages);
             me.msg('');
             me.page(1);
@@ -305,7 +320,7 @@ var PMDraw = (function ($) {
             $('<option value="-1"/>').text('模型').appendTo($l);
             $.each(r.layouts, function (i, l) { $('<option/>').val(i).text('布局：' + l.name).appendTo($l); });
             $l.toggle(r.layouts.length > 0);
-            me.$el.find('.dv-tools').show().find('.dv-pdf').hide().end().find('.dv-cad,.dv-zoom,[data-a]').show();
+            me.$el.find('.dv-tools').show().find('.dv-pdf,.dv-skp').hide().end().find('.dv-cad,.dv-zoom,[data-a]').show();
             me.$el.find('.dv-pdf [data-a]').hide();
             me.msg('');
             me.cadShow(r.model.n || r.model.texts.length || !r.layouts.length ? -1 : 0);
@@ -316,6 +331,45 @@ var PMDraw = (function ($) {
         this.lay = i; this.cur = null; this.selm = null; this.hover = null;
         this.$bar.find('.dv-lay').val(String(i));
         this.fit();
+    };
+    // ---------- SketchUp（SKP） ----------
+    var fidN = 0;
+    Pane.prototype.post = function (m, tr) {
+        if (this.kind === 'skp' && this.$fr && this.$fr[0].contentWindow) this.$fr[0].contentWindow.postMessage(m, location.origin, tr || []);
+    };
+    Pane.prototype.loadSkp = function (buf, seq) {
+        var me = this, fid = this.fid = 'dvskp' + (++fidN);
+        this.msg('正在解析 SketchUp 模型（首次需載入約 1.3 MB 解析程序，請稍候）…');
+        return new Promise(function (ok, no) {
+            var $fr = me.$fr = $('<iframe class="dv-3d" title="SketchUp 3D"/>').attr('src', abs('resource/js/pm.skp.html?v=' + VER)).prependTo(me.$wrap);
+            $([me.cv, me.ov]).hide();
+            $(window).on('message.' + fid, function (ev) {
+                var e = ev.originalEvent, d = e.data;
+                if (e.origin !== location.origin || !$fr[0].contentWindow || e.source !== $fr[0].contentWindow || !d || seq !== me.seq) return;
+                if (d.ev === 'ready') $fr[0].contentWindow.postMessage({cmd: 'open', buf: buf}, location.origin, [buf]);
+                else if (d.ev === 'error') {
+                    if (me.kind) PM.alert(d.msg); else no(new Error(d.msg));
+                } else if (d.ev === 'loaded') {
+                    me.kind = 'skp'; me.dark3 = false; me.skp = d.info || {};
+                    var $s = me.$bar.find('.dv-sc').empty(), pg = me.skp.pages || [];
+                    $('<option value=""/>').text('場景…').appendTo($s);
+                    $.each(pg, function (i, n) { $('<option/>').val(i).text(n || ('場景 ' + (i + 1))).appendTo($s); });
+                    $s.toggle(pg.length > 0);
+                    me.$bar.find('.dv-skp [data-a=bg]').text('白底');
+                    me.$el.find('.dv-tools').show().find('.dv-pdf,.dv-cad,.dv-zoom').hide().end().find('.dv-skp,[data-a]').show();
+                    me.$el.find('.dv-pdf [data-a],.dv-cad [data-a]').hide();
+                    if (d.thumb) me.$el.find('.dv-skp,[data-a=in],[data-a=out],[data-a=fit]').hide();
+                    var t = me.$bar.find('.dv-name').attr('title') || '';
+                    if (me.skp.version) me.$bar.find('.dv-name').attr('title', t + '\nSketchUp 版本：' + me.skp.version + '\n單位：' + me.skp.units + '\n三角面：' + me.skp.tris + (me.skp.edges ? '' : '（模型較大，不顯示邊線）'));
+                    me.msg('');
+                    me.post({cmd: 'tool', t: me.owner.tool});
+                    ok();
+                } else if (d.ev === 'focus') me.owner.activate(me);
+                else if (d.ev === 'meas') { if (me.owner.active === me) me.owner.$hint(d.text); }
+                else if (d.ev === 'tip') PM.tip(d.text);
+                else if (d.ev === 'png' && d.blob) saveBlob(d.blob, (me.file.name || 'model').replace(/\.[^.]+$/, '') + '_3D.png');
+            });
+        });
     };
     Pane.prototype.fit = function () {
         var v = this.view, w = this.cw, h = this.ch;
@@ -764,10 +818,12 @@ var PMDraw = (function ($) {
         owner.hint = function (p) {
             if (p !== owner.active) return;
             var t = TOOLS[owner.tool] || '', m = p && p.selm;
+            if (p && p.kind === 'skp') return $r.find('.dv-hint').text(TOOLS3D[owner.tool] || '3D 模型不支持標注和這種測量，可用「距離」「角度」測量；需要標注時可先「導出圖片」');
             if (MEAS[owner.tool] && p && p.kind) t += '　' + p.calText();
             if (owner.tool === 'sel' && m) t = MEAS[m.t] ? '已選中測量：' + p.measText(m) : '已選中標注' + (m.user ? '，標注人：' + m.user : '') + (m.time ? '（' + m.time + '）' : '') + (m.mine ? '' : '，不能刪除');
             $r.find('.dv-hint').text(t);
         };
+        owner.$hint = function (t) { $r.find('.dv-hint').text(t); };
         function add() { var p = new Pane($panes, owner); panes.push(p); return p; }
         owner.activate(add());
         function layout(l) {
@@ -789,12 +845,14 @@ var PMDraw = (function ($) {
             owner.cursor = t === 'pan' ? 'grab' : (t === 'sel' ? 'default' : 'crosshair');
             $r.find('[data-t]').removeClass('on').filter('[data-t="' + t + '"]').addClass('on');
             $.each(panes, function (i, p) {
+                p.post({cmd: 'tool', t: t});
                 p.ov.style.cursor = owner.cursor;
                 if (p.cur || p.hover || (t !== 'sel' && p.selm)) { p.cur = null; p.hover = null; if (t !== 'sel') p.selm = null; p.drawOv(); }
             });
             owner.hint(owner.active);
         }
         function undo() {
+            if (owner.active && owner.active.kind === 'skp') return owner.active.post({cmd: 'undo'});
             while (owner.undo.length) {
                 var u = owner.undo.pop();
                 if ($.inArray(u.m, u.pane.marks) >= 0 || $.inArray(u.m, u.pane.meas) >= 0) { u.pane.delMark(u.m); return; }
@@ -803,6 +861,7 @@ var PMDraw = (function ($) {
         }
         function del() {
             var p = owner.active;
+            if (p && p.kind === 'skp') return PM.alert('3D 模型的測量請用「撤銷」或「清除測量」刪除');
             if (!p || !p.selm) return PM.alert('請先用「選擇」工具點擊要刪除的標注或測量');
             p.delMark(p.selm);
             owner.hint(p);
@@ -815,6 +874,8 @@ var PMDraw = (function ($) {
             var x = $(this).data('x'), p = owner.active;
             if (x === 'undo') undo();
             else if (x === 'del') del();
+            else if (x === 'mclr' && p && p.kind === 'skp') p.post({cmd: 'clear'});
+            else if (x === 'png' && p && p.kind === 'skp') p.post({cmd: 'png'});
             else if (x === 'mclr') { if (p) { p.meas = []; if (p.selm && MEAS[p.selm.t]) p.selm = null; p.cur = null; p.drawOv(); } }
             else if (x === 'png') { if (p) p.png(); }
         });
@@ -849,7 +910,7 @@ var PMDraw = (function ($) {
         var $d = $('<div style="padding:6px;"/>').appendTo('body');
         var $tb = $('<div style="margin-bottom:6px;"><input type="text" class="dv-kw" style="width:220px;" placeholder="文件名 / 編號 / 項目"/> <a class="btn btn-small btn-primary dv-go">查詢</a> <span class="dv-cnt" style="color:#888;margin-left:6px;"></span></div>').appendTo($d);
         var $t = $('<table/>').appendTo($d);
-        $d.dialog({title: '打開系統中的圖紙（PDF / DWG）', width: Math.min(820, $(window).width() - 20), height: Math.min(520, $(window).height() - 40), modal: true,
+        $d.dialog({title: '打開系統中的圖紙（PDF / DWG / SKP）', width: Math.min(820, $(window).width() - 20), height: Math.min(520, $(window).height() - 40), modal: true,
             buttons: [{text: '打開', iconCls: 'icon-ok', handler: go}, {text: '取消', handler: function () { $d.dialog('close'); }}],
             onClose: function () { $d.dialog('destroy'); }});
         $t.datagrid({fit: false, height: $d.height() - 40, singleSelect: true, rownumbers: true, data: [],

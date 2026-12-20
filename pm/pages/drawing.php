@@ -1,5 +1,5 @@
 <?php
-/** 工程實務 - 查看圖紙：打開系統中或本機的 PDF / DWG，支持放大縮小、平移、翻頁，1–16 分屏對照，標注、測量 */
+/** 工程實務 - 查看圖紙：打開系統中或本機的 PDF / DWG / SketchUp SKP，支持放大縮小、平移、翻頁，1–16 分屏對照，標注、測量 */
 $files = array();
 foreach (explode(',', param('f')) as $f) if (preg_match('/^(file|doc|docf):\d+$/', $f)) $files[] = $f;
 $v = function ($f) { return @filemtime(__DIR__ . '/../resource/js/' . $f); };
@@ -29,9 +29,10 @@ $v = function ($f) { return @filemtime(__DIR__ . '/../resource/js/' . $f); };
 .dv-bar .dv-name{display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;vertical-align:top;margin:0 6px;font-weight:bold;color:#1f3b5c;}
 .dv-bar .dv-zoom{display:inline-block;min-width:46px;text-align:center;color:#555;}
 .dv-bar .dv-pg{width:34px;text-align:center;padding:0 2px;height:20px;margin:0 2px;}
-.dv-bar .dv-lay{height:24px;max-width:150px;margin:0 2px;}
+.dv-bar .dv-lay,.dv-bar .dv-sv,.dv-bar .dv-sc{height:24px;max-width:150px;margin:0 2px;}
 .dv-view{flex:1;position:relative;overflow:hidden;min-height:0;background:#525659;}
 .dv-view canvas{position:absolute;left:0;top:0;}
+.dv-view .dv-3d{position:absolute;left:0;top:0;width:100%;height:100%;border:0;display:block;background:#fff;}
 .dv-msg{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);max-width:86%;padding:14px 18px;background:rgba(255,255,255,.94);border-radius:6px;color:#333;text-align:center;line-height:24px;box-shadow:0 2px 8px rgba(0,0,0,.25);}
 .dv-msg span{color:#888;font-size:12px;}
 @media (max-width:767px){.dv-top .pm-note{display:none;}.dv-bar .dv-name{max-width:120px;}.dv-top .dv-lb{padding:0 7px;margin-bottom:3px;}.dv-top{white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;}.dv-top .dv-hint{white-space:normal;}.dv-top br{display:none;}.dv-bar{white-space:nowrap;overflow-x:auto;}}
@@ -45,12 +46,12 @@ $v = function ($f) { return @filemtime(__DIR__ . '/../resource/js/' . $f); };
         <span class="dv-g"><span class="dv-gt">測量：</span><span class="dv-lb" data-t="dist">距離</span><span class="dv-lb" data-t="area">面積</span><span class="dv-lb" data-t="angle">角度</span><span class="dv-lb" data-t="cal" title="用一段已知長度校準比例">比例</span><span class="dv-lb" data-x="mclr">清除測量</span></span>
         <span class="dv-g"><span class="dv-lb" data-x="undo" title="撤銷（Ctrl+Z）">撤銷</span><span class="dv-lb" data-x="del" title="刪除選中的標注或測量（Delete）">刪除</span><span class="dv-lb" data-x="png" title="把當前窗格的畫面連同標注、測量下載為 PNG 圖片">導出圖片</span></span>
         <span class="dv-hint"></span>
-        <span class="pm-note">標注、測量作用於藍框窗格。系統文件上的標注自動保存，有權查看該圖紙的用戶都能看到；本地文件的標注不保存。DWG 為網頁解析顯示，字體、填充圖案、外部參照可能與 AutoCAD 略有不同。</span>
+        <span class="pm-note">標注、測量作用於藍框窗格。系統文件上的標注自動保存，有權查看該圖紙的用戶都能看到；本地文件的標注不保存。DWG、SKP 為網頁解析顯示，字體、填充圖案、外部參照、貼圖可能與 AutoCAD / SketchUp 略有不同；SKP 3D 模型只支持距離、角度測量，不支持標注。</span>
     </div>
     <div class="dv-panes"></div>
 </div>
 <script type="text/javascript" charset="utf-8" src="resource/js/pm.cad.js?v=<?php echo $v('pm.cad.js'); ?>"></script>
 <script type="text/javascript" charset="utf-8" src="resource/js/pm.drawing.js?v=<?php echo $v('pm.drawing.js'); ?>"></script>
 <script type="text/javascript">
-$(function(){ PMDraw.init('#<?php echo $uid; ?>_dv', {files: <?php echo js_json($files); ?>, ver: '<?php echo $v('pm.cad.js') . '-' . $v('pm.dwg.worker.js'); ?>', user: <?php echo js_json(user_label(current_user())); ?>}); });
+$(function(){ PMDraw.init('#<?php echo $uid; ?>_dv', {files: <?php echo js_json($files); ?>, ver: '<?php echo $v('pm.cad.js') . '-' . $v('pm.dwg.worker.js') . '-' . $v('pm.skp.view.js') . '-' . $v('pm.skp.worker.js'); ?>', user: <?php echo js_json(user_label(current_user())); ?>}); });
 </script>

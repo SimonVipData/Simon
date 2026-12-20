@@ -8,7 +8,7 @@ function disk_spaces() {
 }
 
 function file_allowed_ext() {
-    return array('pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'dwg', 'dxf', 'jpg', 'jpeg', 'png', 'gif', 'zip', 'rar', '7z', 'txt', 'csv');
+    return array('pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'dwg', 'dxf', 'skp', 'jpg', 'jpeg', 'png', 'gif', 'zip', 'rar', '7z', 'txt', 'csv');
 }
 
 /** 校驗 $_FILES[$key]（多文件），返回待保存列表；不落盤 */
