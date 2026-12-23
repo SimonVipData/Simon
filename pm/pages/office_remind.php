@@ -26,6 +26,13 @@ if (menu_on('quality')) {
         WHERE (s.assignee_id = ? AND (s.status = 0 OR s.notify = 1)) OR (s.issuer_id = ? AND s.status = 1) ORDER BY s.id DESC LIMIT 50", array($user['id'], $user['id']));
 }
 // 維保合約：提醒天數內即將到期，以及最近 30 天內已到期的合約
+$purchase = array();
+if (menu_on('purchase')) {
+    $purchase = db_rows("SELECT m.id, m.sn, m.name, m.model, m.status, m.eta, m.user_id, m.buyer_id, m.buyer_new, m.notify, p.name AS project_name,
+        COALESCE(NULLIF(b.real_name, ''), b.username) AS buyer_name FROM pm_purchase m LEFT JOIN pm_projects p ON p.id = m.project_id LEFT JOIN pm_users b ON b.id = m.buyer_id
+        WHERE (m.buyer_id = ? AND m.status < 2 AND (m.buyer_new = 1 OR m.eta < ?)) OR (m.user_id = ? AND m.notify = 1) ORDER BY m.id DESC LIMIT 50", array($user['id'], date('Y-m-d'), $user['id']));
+}
+$poText = array(0 => '已訂', 1 => '途中', 2 => '到貨');
 $maint = array();
 if (menu_on('maint')) {
     $maint = db_rows("SELECT m.id, m.title, m.contract_no, m.party, m.end_date, p.name AS project_name FROM pm_maint m LEFT JOIN pm_projects p ON p.id = m.project_id
@@ -83,6 +90,20 @@ if (menu_on('safety')) {
                 <td><?php echo $qs === 1 ? '整改已提交，待您確認' : ($qs === 2 ? '已確認完成' : ((int)$q['return_n'] ? '被退回，請重新整改' : '請整改並提交')); ?></td>
                 <td<?php echo $late ? ' style="color:#d93025;font-weight:bold;"' : ''; ?>><?php echo h((string)$q['deadline']); ?></td>
                 <td><a href="javascript:void(0)" onclick="navTab.addTab('質量整改', 'page.php?name=quality', 'quality', false);">查看</a></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+        <?php if ($purchase): ?>
+        <div class="pm-box" style="padding:0 0 6px 0;"><h4>材料采購（<?php echo count($purchase); ?>）</h4>
+        <table class="table table-bordered table-condensed table-striped" style="margin:0;">
+            <thead><tr><th width="130">采購單號</th><th width="150">項目</th><th>材料</th><th width="100">采購人</th><th width="170">事項</th><th width="100">預計到貨日</th><th width="60">操作</th></tr></thead>
+            <tbody>
+            <?php foreach ($purchase as $q): $qs = (int)$q['status']; $late = $qs < 2 && $q['eta'] && $q['eta'] < date('Y-m-d'); $isBuyer = (int)$q['buyer_id'] === (int)$user['id']; ?>
+            <tr><td><?php echo h($q['sn']); ?></td><td><?php echo h((string)$q['project_name']); ?></td><td><?php echo h(trim($q['name'] . ' ' . $q['model'])); ?></td><td><?php echo h((string)$q['buyer_name']); ?></td>
+                <td><?php echo $isBuyer && $qs < 2 && ($late || (int)$q['buyer_new']) ? ($late ? '已過預計到貨日，請更新狀態' : '新采購單，請安排采購') : '采購狀態已更新為「' . h($poText[$qs]) . '」'; ?></td>
+                <td<?php echo $late ? ' style="color:#d93025;font-weight:bold;"' : ''; ?>><?php echo h((string)$q['eta']); ?></td>
+                <td><a href="javascript:void(0)" onclick="navTab.addTab('材料采購', 'page.php?name=purchase', 'purchase', false);">查看</a></td></tr>
             <?php endforeach; ?>
             </tbody>
         </table></div>

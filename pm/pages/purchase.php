@@ -1,0 +1,205 @@
+<?php
+/** 工程實務 - 材料采購：下單人建立采購單並指定采購人，采購人更新狀態（已訂 / 途中 / 到貨），預計到貨日 = 下單日期 + 采購周期 */
+?>
+<div id="<?php echo $uid; ?>_tb" class="search-div">
+    <form onsubmit="return datagridSearch(this,'<?php echo $uid; ?>_dg');">
+        <div class="search-content">
+            <span><label>範圍：</label><select name="scope" style="width:110px;"><option value="">全部</option><option value="buy">我負責采購</option><option value="mine">我下單的</option></select></span>
+            <span><label>項目：</label><select name="project_id" class="pm-po-proj" style="width:180px;"><option value="">全部項目</option></select></span>
+            <span><label>狀態：</label><select name="status" style="width:120px;"><option value="">全部</option><option value="open">未到貨</option><option value="late">逾期未到貨</option><option value="0">已訂</option><option value="1">途中</option><option value="2">到貨</option></select></span>
+            <span><label>采購人：</label><select name="buyer_id" class="pm-po-buyer" style="width:130px;"><option value="">全部</option></select></span>
+            <span><label>關鍵字：</label><input type="text" name="keyword" style="width:150px;" placeholder="單號 / 材料 / 型號 / 網址 / 備註"/></span>
+            <span><label>下單日期：</label><input type="date" name="date_from" style="width:135px;"/> -- <input type="date" name="date_to" style="width:135px;"/></span>
+        </div>
+        <div class="search-toolbar">
+            <span style="float:left;">
+                <a class="easyui-linkbutton" icon="icon-add" plain="true" data-s="add">新建采購單</a>
+                <a class="easyui-linkbutton" icon="icon-edit" plain="true" data-s="edit">修改</a>
+                <a class="easyui-linkbutton" icon="icon-ok" plain="true" data-s="status">修改狀態</a>
+                <a class="easyui-linkbutton" icon="icon-search" plain="true" data-s="view">查看</a>
+                <a class="easyui-linkbutton" icon="icon-print" plain="true" data-s="export">導出 xls</a>
+                <a class="easyui-linkbutton" icon="icon-remove" plain="true" data-s="del">刪除</a>
+                <a class="easyui-linkbutton" icon="icon-reload" plain="true" data-s="reload">刷新</a>
+            </span>
+            <span style="float:right;"><button class="btn btn-primary btn-small" type="submit">查詢</button>&nbsp;<button class="btn btn-small clear" type="button">清空</button></span>
+        </div>
+    </form>
+</div>
+<table id="<?php echo $uid; ?>_dg" toolbar="#<?php echo $uid; ?>_tb"></table>
+<script type="text/javascript">
+$(function(){
+    var U = '#<?php echo $uid; ?>', dg = U + '_dg', api = 'api/purchase.php', O = {projects: [], users: [], members: {}, materials: [], status: {}};
+    var stColor = {0: '#b26a00', 1: '#1565c0', 2: '#1a7f37'}, dlId = 'pmPoMat' + (+new Date());
+    function projText(p) { return (p.code ? p.code + ' ' : '') + (p.name || ''); }
+    function uName(u) { return (u.real_name || u.username) + (u.role_name ? '（' + u.role_name + '）' : ''); }
+    function today() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().substr(0, 10); }
+    function eta(d, n) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '') || !/^\d+$/.test(String(n)) || +n > 3650) return '';
+        var t = new Date(d + 'T00:00:00Z');
+        if (isNaN(t)) return '';
+        t.setUTCDate(t.getUTCDate() + parseInt(n, 10));
+        return t.toISOString().substr(0, 10);
+    }
+    function stFmt(v, r) { return '<span style="color:' + stColor[v] + ';font-weight:bold;">' + PM.esc(r.status_text) + '</span>'; }
+    function etaFmt(v, r) {
+        if (!v) return '';
+        if (r.late) return '<span style="color:#fff;background:#d93025;padding:1px 4px;" title="已過預計到貨日仍未到貨">' + PM.esc(v) + '</span>';
+        return PM.esc(v);
+    }
+    function urlLink(v) {
+        return v ? '<a href="' + PM.esc(v) + '" target="_blank" rel="noopener noreferrer" title="' + PM.esc(v) + '">' + PM.esc(v.length > 40 ? v.substr(0, 40) + '…' : v) + '</a>' : '';
+    }
+    function refFmt(v, r) {
+        var a = urlLink(r.ref_url), b = PM.fileLinks(r.files_ref);
+        return a + (a && b ? '<br/>' : '') + b;
+    }
+    PM.grid(dg, {
+        url: api + '?act=list', rownumbers: true, nowrap: false,
+        rowStyler: function(i, r){ if (r.late) return 'color:#d93025;font-weight:bold;'; },
+        columns: [[
+            {field: 'sn', title: '采購單號', width: 120, formatter: function(v){ return '<span style="white-space:nowrap">' + PM.esc(v) + '</span>'; }},
+            {field: 'project_name', title: '項目', width: 130, formatter: function(v, r){ return PM.esc(projText({code: r.project_code, name: v})); }},
+            {field: 'name', title: '材料名稱', width: 130, formatter: function(v){ return PM.esc(v); }},
+            {field: 'model', title: '型號', width: 100, formatter: function(v){ return PM.esc(v); }},
+            {field: 'qty', title: '數量', width: 70, align: 'right', formatter: function(v, r){ return PM.esc(v + (r.unit ? ' ' + r.unit : '')); }},
+            {field: 'ref_url', title: '參考（網址、附件）', width: 180, formatter: refFmt},
+            {field: 'user_name', title: '下單人', width: 75, align: 'center'},
+            {field: 'buyer_name', title: '采購人', width: 75, align: 'center'},
+            {field: 'status', title: '狀態', width: 70, align: 'center', formatter: function(v, r){
+                return stFmt(v, r) + (r.status === 2 && r.arrived_date ? '<br/><span style="color:#888">' + PM.esc(r.arrived_date) + '</span>' : '');
+            }},
+            {field: 'order_date', title: '下單日期', width: 88, align: 'center'},
+            {field: 'lead_days', title: '采購周期', width: 70, align: 'center', formatter: function(v){ return v + ' 天'; }},
+            {field: 'eta', title: '預計到貨日', width: 92, align: 'center', formatter: etaFmt},
+            {field: 'remark', title: '備註', width: 140, formatter: function(v){ return PM.esc(v || '').replace(/\n/g, '<br/>'); }}
+        ]],
+        onDblClickRow: function(i, r){ view(r); }
+    });
+    function loadOpts() {
+        $.getJSON(api, {act: 'opts'}, function(o){
+            if (!o || !o.ok) return PM.alert(o && o.msg ? o.msg : '讀取失敗');
+            O = o;
+            var $p = $(U + '_tb .pm-po-proj'), keep = $p.val(), $b = $(U + '_tb .pm-po-buyer'), kb = $b.val();
+            $p.find('option:gt(0)').remove();
+            $.each(o.projects, function(i, p){ $('<option/>').val(p.id).text(projText(p)).appendTo($p); });
+            $p.val(keep);
+            $b.find('option:gt(0)').remove();
+            $.each(o.users, function(i, u){ $('<option/>').val(u.id).text(u.real_name || u.username).appendTo($b); });
+            $b.val(kb);
+            var $dl = $('#' + dlId);
+            if (!$dl.length) $dl = $('<datalist/>').attr('id', dlId).appendTo('body');
+            $dl.empty();
+            var seen = {};
+            $.each(o.materials, function(i, m){ if (!seen[m.name]) { seen[m.name] = 1; $('<option/>').val(m.name).appendTo($dl); } });
+        });
+    }
+    loadOpts();
+    PM.post(api + '?act=seen', {}, function(){ PM.ping(); });
+    function buyerPicker(row) {
+        var $s;
+        function fill(pid) {
+            var keep = $s.val() || (row.buyer_id ? String(row.buyer_id) : ''), mem = O.members[pid] || [], $a = $('<optgroup label="項目成員"/>'), $b = $('<optgroup label="其他用戶"/>');
+            $s.empty().append('<option value="">請選擇采購人</option>');
+            $.each(O.users, function(i, u){ $('<option/>').val(u.id).text(uName(u)).appendTo($.inArray(parseInt(u.id, 10), mem) >= 0 ? $a : $b); });
+            if ($a.children().length) $s.append($a);
+            $s.append($b).val(keep);
+        }
+        return {
+            render: function($el){
+                $s = $('<select style="width:100%;"/>').appendTo($el);
+                var $p = $el.closest('form').find('select[name=project_id]');
+                fill($p.val());
+                $p.change(function(){ fill(this.value); });
+            },
+            getValue: function(){ return $s.val() || ''; }
+        };
+    }
+    function edit(row) {
+        if (!row && !O.projects.length) return PM.alert('您還沒有所屬的工程');
+        row = row || {project_id: O.projects.length === 1 ? O.projects[0].id : '', order_date: today(), lead_days: ''};
+        var bp = buyerPicker(row);
+        var $f = PM.form({title: row.id ? '修改采購單 ' + row.sn : '新建采購單', width: 640, url: api + '?act=save', extra: {id: row.id || 0}, data: row,
+            fields: [
+                {name: 'project_id', label: '項目', type: 'select', required: true, options: [{value: '', text: '請選擇項目'}].concat($.map(O.projects, function(p){ return {value: p.id, text: projText(p)}; }))},
+                {name: 'name', label: '材料名稱', required: true, placeholder: '可從「材料管理」的材料中選擇，或直接輸入'},
+                {name: 'model', label: '型號'},
+                {name: 'qty', label: '數量', type: 'number', required: true},
+                {name: 'unit', label: '單位', placeholder: '例如：噸、m³、件、箱'},
+                {name: 'ref_url', label: '參考網址', type: 'url', placeholder: 'https://…'},
+                {name: 'ref', label: '參考附件', type: 'files', files: row.files_ref, hint: '圖片、PDF、規格書等，可多個'},
+                {name: 'buyer_id', label: '采購人', type: 'custom', required: true, render: bp.render, getValue: bp.getValue},
+                {name: 'order_date', label: '下單日期', type: 'date', required: true},
+                {name: 'lead_days', label: '采購周期（天）', type: 'number', required: true, placeholder: '例如：14'},
+                {name: 'eta', label: '預計到貨日', type: 'custom', render: function($el){
+                    var $f = $el.closest('form'), $v = $('<span class="pm-form-static" style="font-weight:bold;"/>').appendTo($el);
+                    function upd() { var e = eta($f.find('[name=order_date]').val(), $.trim($f.find('[name=lead_days]').val())); $v.text(e || '（填寫下單日期和采購周期後自動計算）'); }
+                    $f.find('[name=order_date],[name=lead_days]').on('input change', upd);
+                    upd();
+                }, getValue: function(){ return ''; }},
+                {name: 'remark', label: '備註', type: 'textarea', rows: 2}
+            ],
+            onOk: function(){ PM.reload(dg); PM.ping(); }});
+        $f.find('[name=qty]').attr({min: 0, step: 'any'});
+        $f.find('[name=lead_days]').attr({min: 0, max: 3650, step: 1});
+        $f.find('[name=name]').attr('list', dlId).on('change', function(){
+            var v = $.trim(this.value), m = $.grep(O.materials, function(x){ return x.name === v; });
+            if (m.length && !$.trim($f.find('[name=model]').val())) $f.find('[name=model]').val(m[0].model || '');
+            if (m.length && !$.trim($f.find('[name=unit]').val())) $f.find('[name=unit]').val(m[0].unit || '');
+        });
+    }
+    function setStatus(r) {
+        var $d = PM.form({title: '修改狀態 ' + r.sn, width: 520, url: api + '?act=status', extra: {id: r.id},
+            data: {info: r.name + (r.model ? ' ' + r.model : '') + '　' + r.qty + (r.unit ? ' ' + r.unit : ''), status: r.status, arrived_date: r.arrived_date || today()},
+            fields: [
+                {name: 'info', label: '材料', type: 'static'},
+                {name: 'status', label: '狀態', type: 'select', required: true, options: [{value: 0, text: '已訂'}, {value: 1, text: '途中'}, {value: 2, text: '到貨'}]},
+                {name: 'arrived_date', label: '到貨日期', type: 'date', hint: '狀態為「到貨」時填寫，默認今天'}
+            ], okText: '保存', onOk: function(){ PM.reload(dg); PM.ping(); }});
+        var $s = $d.find('[name=status]'), $a = $d.find('[name=arrived_date]').closest('tr');
+        function tog() { $a.toggle($s.val() === '2'); }
+        $s.change(tog);
+        tog();
+    }
+    function view(r) {
+        PM.detail('采購單 ' + r.sn, [
+            {name: 'sn', label: '采購單號'},
+            {name: 'project_name', label: '項目', html: function(x){ return PM.esc(projText({code: x.project_code, name: x.project_name})); }},
+            {name: 'name', label: '材料名稱'}, {name: 'model', label: '型號'},
+            {name: 'qty', label: '數量', html: function(x){ return PM.esc(x.qty + (x.unit ? ' ' + x.unit : '')); }},
+            {name: 'ref_url', label: '參考網址', html: function(x){ return urlLink(x.ref_url) || '無'; }},
+            {name: 'files_ref', label: '參考附件', html: function(x){ return PM.fileLinks(x.files_ref) || '無'; }},
+            {name: 'user_name', label: '下單人', html: function(x){ return PM.esc(x.user_name + '　' + x.created_at); }},
+            {name: 'buyer_name', label: '采購人'},
+            {name: 'status', label: '狀態', html: function(x){
+                return stFmt(x.status, x) + (x.late ? ' <span style="color:#d93025">（已過預計到貨日）</span>' : '')
+                    + (x.status === 2 && x.arrived_date ? '　到貨日期：' + PM.esc(x.arrived_date) : '')
+                    + (x.status_at ? '<br/><span style="color:#888">' + PM.esc(x.status_name + ' 更新於 ' + x.status_at) + '</span>' : '');
+            }},
+            {name: 'order_date', label: '下單日期'},
+            {name: 'lead_days', label: '采購周期', html: function(x){ return x.lead_days + ' 天'; }},
+            {name: 'eta', label: '預計到貨日', html: function(x){ return etaFmt(x.eta, x); }},
+            {name: 'remark', label: '備註'}
+        ], r, {width: 680});
+    }
+    function selected() {
+        var r = $(dg).datagrid('getSelected');
+        if (!r) PM.alert('請先選擇一張采購單');
+        return r;
+    }
+    $(U + '_tb').on('click', 'a[data-s]', function(){
+        var a = $(this).data('s');
+        if (a === 'reload') { loadOpts(); return PM.reload(dg); }
+        if (a === 'add') return edit(null);
+        if (a === 'export') return window.open(api + '?act=export&' + $(U + '_tb form').serialize());
+        var r = selected();
+        if (!r) return;
+        if (a === 'view') return view(r);
+        if (a === 'edit') return r.can_edit ? edit(r) : PM.alert('只有下單人在到貨前，或管理員可以修改');
+        if (a === 'status') return r.can_status ? setStatus(r) : PM.alert('只有采購人（' + r.buyer_name + '）或管理員可以修改狀態');
+        if (a === 'del') {
+            if (!r.can_edit) return PM.alert('只有下單人在到貨前，或管理員可以刪除');
+            return PM.confirm('確定刪除采購單 ' + r.sn + '（' + r.name + '）嗎？參考附件會一併刪除。', function(){ PM.post(api + '?act=delete', {ids: r.id}, function(){ PM.reload(dg); PM.ping(); }); });
+        }
+    });
+});
+</script>

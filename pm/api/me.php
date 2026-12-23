@@ -41,6 +41,11 @@ function pm_counts($me) {
         $c['maint'] = (int)db_val('SELECT COUNT(*) FROM pm_maint m WHERE m.end_date >= ? AND m.end_date <= ? AND ' . maint_scope_sql('m'),
             array(date('Y-m-d'), date('Y-m-d', strtotime('+' . maint_days() . ' days'))));
     }
+    // 材料采購：采購人收到的新采購單、已過預計到貨日未到貨的采購單，下單人收到的狀態變更
+    $c['purchase'] = 0;
+    if (menu_on('purchase')) {
+        $c['purchase'] = (int)db_val('SELECT COUNT(*) FROM pm_purchase WHERE (buyer_id = ? AND status < 2 AND (buyer_new = 1 OR eta < ?)) OR (user_id = ? AND notify = 1)', array($uid, date('Y-m-d'), $uid));
+    }
     $c['total'] = array_sum($c);
     return $c;
 }

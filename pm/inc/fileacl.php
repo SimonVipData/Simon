@@ -47,6 +47,8 @@ function pm_file_allowed($f, $me) {
     } elseif ($m === 'quality') {
         $qp = db_row('SELECT project_id, assignee_id, issuer_id FROM pm_quality WHERE id = ?', array($rid));
         $allow = menu_on('quality') && $qp && (can_see_project($qp['project_id']) || in_array((int)$me['id'], array((int)$qp['assignee_id'], (int)$qp['issuer_id']), true));
+    } elseif ($m === 'purchase') {
+        $allow = menu_on('purchase') && (bool)db_val('SELECT 1 FROM pm_purchase m WHERE m.id = ? AND ' . purchase_scope_sql('m'), array($rid));
     } elseif ($m === 'maint') {
         $allow = menu_on('maint') && (bool)db_val('SELECT 1 FROM pm_maint m WHERE m.id = ? AND ' . maint_scope_sql('m'), array($rid));
     } elseif ($m === 'signin_day') {

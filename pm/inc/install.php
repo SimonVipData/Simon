@@ -271,6 +271,13 @@ function pm_schema() {
         "CREATE TABLE IF NOT EXISTS `pm_maint` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `title` VARCHAR(200) NOT NULL DEFAULT '',
             `contract_no` VARCHAR(100) NOT NULL DEFAULT '', `party` VARCHAR(255) NOT NULL DEFAULT '', `start_date` DATE NOT NULL, `end_date` DATE NOT NULL, `remark` TEXT NULL,
             `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), KEY `idx_maint_proj` (`project_id`), KEY `idx_maint_end` (`end_date`)) $t",
+        // 工程實務 - 材料采購：status 0 已訂 / 1 途中 / 2 到貨；eta = order_date + lead_days；notify 通知下單人狀態變更，buyer_new 通知采購人新采購單
+        "CREATE TABLE IF NOT EXISTS `pm_purchase` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `sn` VARCHAR(30) NOT NULL DEFAULT '', `project_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `name` VARCHAR(200) NOT NULL DEFAULT '', `model` VARCHAR(200) NOT NULL DEFAULT '', `qty` DECIMAL(14,3) NULL, `unit` VARCHAR(20) NOT NULL DEFAULT '', `ref_url` VARCHAR(500) NOT NULL DEFAULT '',
+            `remark` TEXT NULL, `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `buyer_id` INT UNSIGNED NOT NULL DEFAULT 0, `status` TINYINT NOT NULL DEFAULT 0, `order_date` DATE NOT NULL,
+            `lead_days` INT NOT NULL DEFAULT 0, `eta` DATE NULL, `arrived_date` DATE NULL, `status_at` DATETIME NULL, `status_by` INT UNSIGNED NOT NULL DEFAULT 0,
+            `notify` TINYINT NOT NULL DEFAULT 0, `buyer_new` TINYINT NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL,
+            PRIMARY KEY (`id`), KEY `idx_po_proj` (`project_id`), KEY `idx_po_buyer` (`buyer_id`, `status`), KEY `idx_po_user` (`user_id`)) $t",
         // 查看圖紙 - 標注：fref = file:ID / doc:ID / docf:ID，page = PDF 頁碼或 DWG 模型(-1) / 布局序號，data = 標注圖形 JSON
         "CREATE TABLE IF NOT EXISTS `pm_draw_marks` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `fref` VARCHAR(30) NOT NULL DEFAULT '', `page` INT NOT NULL DEFAULT 0, `data` MEDIUMTEXT NULL,
             `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, PRIMARY KEY (`id`), KEY `idx_dm_f` (`fref`, `page`)) $t",
@@ -287,7 +294,7 @@ function pm_schema() {
     );
 }
 
-define('PM_SCHEMA_VER', '23');
+define('PM_SCHEMA_VER', '24');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {
