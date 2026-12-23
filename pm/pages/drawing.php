@@ -1,5 +1,5 @@
 <?php
-/** 工程實務 - 查看圖紙：打開系統中或本機的 PDF / DWG / SketchUp SKP，支持放大縮小、平移、翻頁，1–16 分屏對照，標注、測量 */
+/** 工程實務 - 查看圖紙：打開系統中或本機的 PDF / DWG / SketchUp SKP / Revit RVT，支持放大縮小、平移、翻頁，1–16 分屏對照，標注、測量 */
 $files = array();
 foreach (explode(',', param('f')) as $f) if (preg_match('/^(file|doc|docf):\d+$/', $f)) $files[] = $f;
 $v = function ($f) { return @filemtime(__DIR__ . '/../resource/js/' . $f); };
@@ -46,12 +46,12 @@ $v = function ($f) { return @filemtime(__DIR__ . '/../resource/js/' . $f); };
         <span class="dv-g"><span class="dv-gt">測量：</span><span class="dv-lb" data-t="dist">距離</span><span class="dv-lb" data-t="area">面積</span><span class="dv-lb" data-t="angle">角度</span><span class="dv-lb" data-t="cal" title="用一段已知長度校準比例">比例</span><span class="dv-lb" data-x="mclr">清除測量</span></span>
         <span class="dv-g"><span class="dv-lb" data-x="undo" title="撤銷（Ctrl+Z）">撤銷</span><span class="dv-lb" data-x="del" title="刪除選中的標注或測量（Delete）">刪除</span><span class="dv-lb" data-x="png" title="把當前窗格的畫面連同標注、測量下載為 PNG 圖片">導出圖片</span></span>
         <span class="dv-hint"></span>
-        <span class="pm-note">標注、測量作用於藍框窗格。系統文件上的標注自動保存，有權查看該圖紙的用戶都能看到；本地文件的標注不保存。DWG、SKP 為網頁解析顯示，字體、填充圖案、外部參照、貼圖可能與 AutoCAD / SketchUp 略有不同；SKP 3D 模型只支持距離、角度測量，不支持標注。</span>
+        <span class="pm-note">標注、測量作用於藍框窗格。系統文件上的標注自動保存，有權查看該圖紙的用戶都能看到；本地文件的標注不保存。DWG、SKP、RVT 為網頁解析顯示，字體、填充圖案、外部參照、貼圖可能與 AutoCAD / SketchUp 略有不同；RVT 只顯示主要構件的 3D 外形，不含材質和平面 / 立面視圖；SKP、RVT 3D 模型只支持距離、角度測量，不支持標注。</span>
     </div>
     <div class="dv-panes"></div>
 </div>
 <script type="text/javascript" charset="utf-8" src="resource/js/pm.cad.js?v=<?php echo $v('pm.cad.js'); ?>"></script>
 <script type="text/javascript" charset="utf-8" src="resource/js/pm.drawing.js?v=<?php echo $v('pm.drawing.js'); ?>"></script>
 <script type="text/javascript">
-$(function(){ PMDraw.init('#<?php echo $uid; ?>_dv', {files: <?php echo js_json($files); ?>, ver: '<?php echo $v('pm.cad.js') . '-' . $v('pm.dwg.worker.js') . '-' . $v('pm.skp.view.js') . '-' . $v('pm.skp.worker.js'); ?>', user: <?php echo js_json(user_label(current_user())); ?>}); });
+$(function(){ PMDraw.init('#<?php echo $uid; ?>_dv', {files: <?php echo js_json($files); ?>, ver: '<?php echo $v('pm.cad.js') . '-' . $v('pm.dwg.worker.js') . '-' . $v('pm.skp.view.js') . '-' . $v('pm.skp.worker.js') . '-' . $v('pm.rvt.worker.js'); ?>', user: <?php echo js_json(user_label(current_user())); ?>}); });
 </script>

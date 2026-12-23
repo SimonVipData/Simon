@@ -1,5 +1,5 @@
 <?php
-/** 工程實務 - 查看圖紙：列出當前用戶有權查看的 PDF / DWG / DXF / SKP 文件（附件、工程文件、審批回覆附件） */
+/** 工程實務 - 查看圖紙：列出當前用戶有權查看的 PDF / DWG / DXF / SKP / RVT 文件（附件、工程文件、審批回覆附件） */
 require_once __DIR__ . '/../inc/config.php';
 require_once __DIR__ . '/../inc/files.php';
 require_once __DIR__ . '/../inc/fileacl.php';
@@ -9,7 +9,7 @@ $me = current_user();
 menu_guard('drawing');
 
 function dw_ext_sql($col) {
-    return "(LOWER($col) LIKE '%.pdf' OR LOWER($col) LIKE '%.dwg' OR LOWER($col) LIKE '%.dxf' OR LOWER($col) LIKE '%.skp')";
+    return "(LOWER($col) LIKE '%.pdf' OR LOWER($col) LIKE '%.dwg' OR LOWER($col) LIKE '%.dxf' OR LOWER($col) LIKE '%.skp' OR LOWER($col) LIKE '%.rvt')";
 }
 
 function dw_mod_label($m) {

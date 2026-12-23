@@ -1,4 +1,4 @@
-/* 工程實務 - 查看圖紙：PDF（pdf.js）放大縮小 / 翻頁 / 旋轉，DWG（libredwg-web 解析 + pm.cad.js 繪製），SketchUp SKP（iframe 內 OpenSKP + three.js 3D 顯示），單屏 / 左右 / 上下 / 4 / 8 / 9 / 16 分屏，標注（保存共享）、測量（距離 / 面積 / 角度，比例校準） */
+/* 工程實務 - 查看圖紙：PDF（pdf.js）放大縮小 / 翻頁 / 旋轉，DWG（libredwg-web 解析 + pm.cad.js 繪製），SketchUp SKP（iframe 內 OpenSKP + three.js 3D 顯示），Revit RVT（iframe 內 rvt-rs WASM + three.js 3D 顯示），單屏 / 左右 / 上下 / 4 / 8 / 9 / 16 分屏，標注（保存共享）、測量（距離 / 面積 / 角度，比例校準） */
 var PMDraw = (function ($) {
     'use strict';
     var LIB = 'resource/lib/', pdfP = null, VER = '1';
@@ -92,7 +92,7 @@ var PMDraw = (function ($) {
         this.$el = $('<div class="dv-pane"/>').appendTo($host);
         this.$bar = $('<div class="dv-bar"/>').appendTo(this.$el).html(
             '<a class="dv-b" data-a="sys" title="打開系統中已上傳的圖紙">系統文件</a>' +
-            '<label class="dv-b" title="從本機選擇文件（只在瀏覽器中打開，不會上傳；標注不會保存）">本地文件<input type="file" accept=".pdf,.dwg,.dxf,.skp" style="display:none;"/></label>' +
+            '<label class="dv-b" title="從本機選擇文件（只在瀏覽器中打開，不會上傳；標注不會保存）">本地文件<input type="file" accept=".pdf,.dwg,.dxf,.skp,.rvt" style="display:none;"/></label>' +
             '<span class="dv-name">未打開圖紙</span>' +
             '<span class="dv-tools">' +
             '<a class="dv-b" data-a="out" title="縮小">－</a><span class="dv-zoom">-</span><a class="dv-b" data-a="in" title="放大">＋</a>' +
@@ -108,7 +108,7 @@ var PMDraw = (function ($) {
         this.cv = $('<canvas/>').appendTo(this.$wrap)[0];
         this.ov = $('<canvas class="dv-ov"/>').appendTo(this.$wrap)[0];
         this.ov.style.cursor = owner.cursor || 'grab';
-        this.$msg = $('<div class="dv-msg"/>').appendTo(this.$wrap).html('請點擊「系統文件」或「本地文件」打開 PDF / DWG 圖紙或 SketchUp（SKP）模型<br/><span>滾輪或雙指縮放，拖動平移，雙擊適合窗口</span>');
+        this.$msg = $('<div class="dv-msg"/>').appendTo(this.$wrap).html('請點擊「系統文件」或「本地文件」打開 PDF / DWG 圖紙或 SketchUp（SKP）/ Revit（RVT）模型<br/><span>滾輪或雙指縮放，拖動平移，雙擊適合窗口</span>');
         this.view = {s: 1, tx: 0, ty: 0};
         this.kind = null; this.dark = true; this.rot = 0; this.lay = -1;
         this.marks = []; this.meas = []; this.cur = null; this.selm = null; this.hover = null; this.cal = null;
@@ -254,7 +254,7 @@ var PMDraw = (function ($) {
         this.$bar.find('.dv-name').text(f.name).attr('title', f.name + (f.src ? '\n來源：' + f.src : '') + (f.size ? '\n大小：' + fsz(f.size) : ''));
         this.$el.find('.dv-tools').hide();
         if (ext === 'dxf') return this.msg('暫不支持 DXF 格式，請在 AutoCAD 中另存為 DWG 或輸出 PDF 後再查看。<br/><span>可按「下載」用本機軟件打開。</span>'), this.$el.find('.dv-tools').show().find('.dv-pdf,.dv-cad,.dv-skp,.dv-zoom,[data-a=in],[data-a=out],[data-a=fit]').hide();
-        if (ext !== 'pdf' && ext !== 'dwg' && ext !== 'skp') return this.msg('只支持 PDF、DWG 圖紙和 SketchUp（SKP）模型');
+        if (ext !== 'pdf' && ext !== 'dwg' && ext !== 'skp' && ext !== 'rvt') return this.msg('只支持 PDF、DWG 圖紙和 SketchUp（SKP）、Revit（RVT）模型');
         this.msg('正在讀取文件…');
         var get = f.blob ? f.blob.arrayBuffer() : fetch(f.url, {credentials: 'same-origin'}).then(function (r) {
             var ct = r.headers.get('Content-Type') || '';
@@ -263,7 +263,7 @@ var PMDraw = (function ($) {
         });
         get.then(function (buf) {
             if (seq !== me.seq) return;
-            return ext === 'pdf' ? me.loadPdf(buf, seq) : (ext === 'skp' ? me.loadSkp(buf, seq) : me.loadDwg(buf, seq));
+            return ext === 'pdf' ? me.loadPdf(buf, seq) : (ext === 'skp' || ext === 'rvt' ? me.loadSkp(buf, seq, ext === 'rvt') : me.loadDwg(buf, seq));
         }).then(function () {
             if (seq !== me.seq || !me.kind) return;
             if (me.kind === 'skp') return me.owner.hint(me);
@@ -337,11 +337,11 @@ var PMDraw = (function ($) {
     Pane.prototype.post = function (m, tr) {
         if (this.kind === 'skp' && this.$fr && this.$fr[0].contentWindow) this.$fr[0].contentWindow.postMessage(m, location.origin, tr || []);
     };
-    Pane.prototype.loadSkp = function (buf, seq) {
-        var me = this, fid = this.fid = 'dvskp' + (++fidN);
-        this.msg('正在解析 SketchUp 模型（首次需載入約 1.3 MB 解析程序，請稍候）…');
+    Pane.prototype.loadSkp = function (buf, seq, rvt) {
+        var me = this, fid = this.fid = 'dvskp' + (++fidN), app = rvt ? 'Revit' : 'SketchUp';
+        this.msg(rvt ? '正在解析 Revit 模型（首次需載入約 4 MB 解析程序，大模型需時較長，請稍候）…' : '正在解析 SketchUp 模型（首次需載入約 1.3 MB 解析程序，請稍候）…');
         return new Promise(function (ok, no) {
-            var $fr = me.$fr = $('<iframe class="dv-3d" title="SketchUp 3D"/>').attr('src', abs('resource/js/pm.skp.html?v=' + VER)).prependTo(me.$wrap);
+            var $fr = me.$fr = $('<iframe class="dv-3d"/>').attr('title', app + ' 3D').attr('src', abs('resource/js/pm.skp.html?v=' + VER + (rvt ? '&k=rvt' : ''))).prependTo(me.$wrap);
             $([me.cv, me.ov]).hide();
             $(window).on('message.' + fid, function (ev) {
                 var e = ev.originalEvent, d = e.data;
@@ -360,7 +360,7 @@ var PMDraw = (function ($) {
                     me.$el.find('.dv-pdf [data-a],.dv-cad [data-a]').hide();
                     if (d.thumb) me.$el.find('.dv-skp,[data-a=in],[data-a=out],[data-a=fit]').hide();
                     var t = me.$bar.find('.dv-name').attr('title') || '';
-                    if (me.skp.version) me.$bar.find('.dv-name').attr('title', t + '\nSketchUp 版本：' + me.skp.version + '\n單位：' + me.skp.units + '\n三角面：' + me.skp.tris + (me.skp.edges ? '' : '（模型較大，不顯示邊線）'));
+                    if (me.skp.version) me.$bar.find('.dv-name').attr('title', t + '\n' + app + ' 版本：' + me.skp.version.replace(/^Revit /, '') + (rvt ? '\n樓層：' + (me.skp.storeys || 0) + '\n構件：' + (me.skp.elements || 0) : '') + '\n單位：' + me.skp.units + '\n三角面：' + me.skp.tris + (me.skp.edges ? '' : '（模型較大，不顯示邊線）'));
                     me.msg('');
                     me.post({cmd: 'tool', t: me.owner.tool});
                     ok();
@@ -910,7 +910,7 @@ var PMDraw = (function ($) {
         var $d = $('<div style="padding:6px;"/>').appendTo('body');
         var $tb = $('<div style="margin-bottom:6px;"><input type="text" class="dv-kw" style="width:220px;" placeholder="文件名 / 編號 / 項目"/> <a class="btn btn-small btn-primary dv-go">查詢</a> <span class="dv-cnt" style="color:#888;margin-left:6px;"></span></div>').appendTo($d);
         var $t = $('<table/>').appendTo($d);
-        $d.dialog({title: '打開系統中的圖紙（PDF / DWG / SKP）', width: Math.min(820, $(window).width() - 20), height: Math.min(520, $(window).height() - 40), modal: true,
+        $d.dialog({title: '打開系統中的圖紙（PDF / DWG / SKP / RVT）', width: Math.min(820, $(window).width() - 20), height: Math.min(520, $(window).height() - 40), modal: true,
             buttons: [{text: '打開', iconCls: 'icon-ok', handler: go}, {text: '取消', handler: function () { $d.dialog('close'); }}],
             onClose: function () { $d.dialog('destroy'); }});
         $t.datagrid({fit: false, height: $d.height() - 40, singleSelect: true, rownumbers: true, data: [],

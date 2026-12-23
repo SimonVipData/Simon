@@ -1,7 +1,7 @@
-/* 查看圖紙 - SketchUp 3D 窗格（在 iframe 中運行，避開主頁面舊腳本覆蓋的 Map 等內置對象）：旋轉 / 平移 / 縮放、標準視圖、場景、距離 / 角度測量、導出圖片 */
+/* 查看圖紙 - SketchUp / Revit 3D 窗格（在 iframe 中運行，避開主頁面舊腳本覆蓋的 Map 等內置對象）：旋轉 / 平移 / 縮放、標準視圖、場景、距離 / 角度測量、導出圖片 */
 import * as T from '../lib/skp/three.min.js';
 
-var ORIGIN = location.origin, V = new URLSearchParams(location.search).get('v') || '1';
+var ORIGIN = location.origin, Q = new URLSearchParams(location.search), V = Q.get('v') || '1', RVT = Q.get('k') === 'rvt', APP = RVT ? 'Revit' : 'SketchUp';
 function send(m, tr) { parent.postMessage(m, ORIGIN, tr || []); }
 
 var renderer = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
@@ -46,16 +46,16 @@ function draw() {
 function fail(msg) { send({ev: 'error', msg: msg}); }
 function open(buf) {
     var w;
-    try { w = new Worker(new URL('pm.skp.worker.js?v=' + V, import.meta.url), {type: 'module'}); } catch (e) { return fail('瀏覽器版本過舊，不支持查看 SketchUp 模型，請升級瀏覽器'); }
+    try { w = new Worker(new URL((RVT ? 'pm.rvt.worker.js' : 'pm.skp.worker.js') + '?v=' + V, import.meta.url), {type: 'module'}); } catch (e) { return fail('瀏覽器版本過舊，不支持查看 ' + APP + ' 模型，請升級瀏覽器'); }
     w.onmessage = function (ev) {
         var r = ev.data;
         w.terminate();
-        if (r.ok) return loadGlb(r.glb, r.info);
-        var why = 'SketchUp 模型解析失敗：' + (r.msg || '未知錯誤');
+        if (r.ok) return loadGlb(r.glb, r.info, r.thumb);
+        var why = APP + ' 模型解析失敗：' + (r.msg || '未知錯誤');
         if (!r.thumb) return fail(why);
         showThumb(r.thumb, why);
     };
-    w.onerror = function (e) { w.terminate(); fail('SketchUp 解析程序出錯：' + (e.message || '請刷新頁面後重試')); };
+    w.onerror = function (e) { w.terminate(); fail(APP + ' 解析程序出錯：' + (e.message || '請刷新頁面後重試')); };
     w.postMessage({buf: buf}, [buf]);
 }
 function showThumb(th, why) {
@@ -63,10 +63,10 @@ function showThumb(th, why) {
     cv.style.display = 'none';
     document.body.insertAdjacentHTML('beforeend', '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;">' +
         '<img style="max-width:100%;max-height:80%;object-fit:contain;" src="' + u + '"/><div style="margin-top:8px;color:#b71c1c;text-align:center;line-height:20px;"></div></div>');
-    document.querySelector('div div').textContent = why + '。以下是 SketchUp 保存在文件中的預覽圖，不能旋轉或測量；可按「下載」用 SketchUp 打開。';
+    document.querySelector('div div').textContent = why + '。以下是 ' + APP + ' 保存在文件中的預覽圖，不能旋轉或測量；可按「下載」用 ' + APP + ' 打開。';
     send({ev: 'loaded', thumb: true, info: {}});
 }
-function loadGlb(glb, inf) {
+function loadGlb(glb, inf, th) {
     new T.GLTFLoader().parse(glb, '', function (g) {
         root = g.scene; info = inf;
         var tris = 0, eg = {}, edgeMat = new T.LineBasicMaterial({color: 0x1a1a1a});
@@ -78,7 +78,7 @@ function loadGlb(glb, inf) {
                 m.side = T.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1;
             });
         });
-        if (!meshes.length) return fail('模型中沒有可顯示的面');
+        if (!meshes.length) return th ? showThumb(th, '文件中沒有可顯示的 3D 構件') : fail('模型中沒有可顯示的面');
         if (tris < 800000) meshes.forEach(function (o) {
             var k = o.geometry.uuid, e = eg[k] || (eg[k] = new T.EdgesGeometry(o.geometry, 20)), ls = new T.LineSegments(e, edgeMat);
             ls.raycast = function () {};
@@ -90,7 +90,7 @@ function loadGlb(glb, inf) {
         center.copy(sp.center); radius = sp.radius || 1;
         unit = UNITS[inf.units] || ['mm', 1000];
         if (inf.camera && inf.camera.eye) applyCam(inf.camera); else view('iso');
-        send({ev: 'loaded', info: {version: inf.version, units: unit[0], pages: inf.pages.map(function (p) { return p.name; }), tris: Math.round(tris), edges: tris < 800000}});
+        send({ev: 'loaded', info: {version: inf.version, units: unit[0], pages: inf.pages.map(function (p) { return p.name; }), tris: Math.round(tris), edges: tris < 800000, storeys: inf.storeys, elements: inf.elements}});
     }, function (e) { fail('模型顯示失敗：' + (e && e.message || e)); });
 }
 

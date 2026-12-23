@@ -278,7 +278,7 @@ var PM = {
     fileLinks: function (list) {
         return $.map(list || [], function (x) {
             return '<a href="api/file.php?id=' + x.id + '" title="' + PM.fileSize(x.size) + '">' + PM.esc(x.name) + '</a>'
-                + (/\.(pdf|dwg|dxf|skp)$/i.test(x.name || '') ? ' <a href="view.php?name=drawing&f=file:' + x.id + '" target="_blank" title="在「查看圖紙」中打開，可放大縮小、分屏對照" style="color:#1565c0;">[看圖]</a>' : '');
+                + (/\.(pdf|dwg|dxf|skp|rvt)$/i.test(x.name || '') ? ' <a href="view.php?name=drawing&f=file:' + x.id + '" target="_blank" title="在「查看圖紙」中打開，可放大縮小、分屏對照" style="color:#1565c0;">[看圖]</a>' : '');
         }).join('<br/>');
     },
     /** 只讀詳情窗口：fields 同 PM.form */
