@@ -1,0 +1,34 @@
+/* 分屏牆（天氣預測、分屏工作台）共用樣式 */
+.wx-wall{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;background:#eef3f8;}
+.wx-wall:fullscreen{background:#000;}
+.wx-tools{flex:none;padding:4px 8px;border-bottom:1px solid #c5d5e6;background:#f4f8fc;line-height:24px;}
+.wx-tools .wx-lay{display:inline-block;padding:0 10px;margin-right:2px;border:1px solid #9fb8d3;border-radius:3px;background:#fff;color:#1F5FA8;cursor:pointer;}
+.wx-tools .wx-lay.wx-on{background:#1F5FA8;color:#fff;border-color:#1F5FA8;}
+.wx-tools .pm-note{margin-left:10px;color:#888;}
+.wx-grid{flex:1;display:grid;gap:4px;padding:4px;position:relative;min-height:0;}
+.wx-l4{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);}
+.wx-l6{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);}
+.wx-l8{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);}
+.wx-pane{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:#fff;border:1px solid #99bbe8;}
+.wx-pane.wx-full{position:absolute;top:4px;left:4px;right:4px;bottom:4px;z-index:5;}
+.wx-hd{flex:none;height:24px;line-height:24px;padding:0 4px;background:linear-gradient(#f5f9fd,#dae7f6);border-bottom:1px solid #99bbe8;white-space:nowrap;overflow:hidden;display:flex;}
+.wx-no{flex:none;display:inline-block;width:18px;height:18px;line-height:18px;margin:3px 4px 0 0;border-radius:9px;background:#1F5FA8;color:#fff;text-align:center;font-size:11px;}
+.wx-t{flex:1;font-weight:bold;color:#15428b;overflow:hidden;text-overflow:ellipsis;}
+.wx-ops{flex:none;}
+.wx-ops a{margin-left:6px;color:#1F5FA8;}
+.wx-ops select.wx-cam{height:20px;line-height:20px;padding:0;margin:0;width:150px;font-size:12px;}
+.wx-bd{flex:1;position:relative;overflow:hidden;background:#000;}
+.wx-pane[data-k=iframe] .wx-bd{background:#fff;}
+.wx-bd iframe,.wx-bd video{position:absolute;top:0;left:0;width:100%;height:100%;border:0;}
+.wx-bd img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;cursor:pointer;}
+.wx-cap{position:absolute;left:0;right:0;bottom:0;padding:1px 6px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;}
+.wx-msg{position:absolute;top:40%;left:0;right:0;text-align:center;color:#fff;background:rgba(0,0,0,.6);padding:8px;}
+.wx-pane[data-k=iframe] .wx-msg{color:#333;background:none;}
+.wx-st{position:absolute;right:4px;bottom:2px;font-size:11px;color:#888;pointer-events:none;}
+.wx-pane[data-k=img] .wx-st,.wx-pane[data-k=hls] .wx-st{bottom:20px;color:#ddd;}
+.wx-l1{grid-template-columns:1fr;grid-template-rows:1fr;padding:0;}
+.wx-l9{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);}
+.wx-l12{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);}
+.wx-solo .wx-tools{display:none;}
+.wx-solo .wx-pane{border:0;}
+.wx-solo .wx-hd{display:none;}
