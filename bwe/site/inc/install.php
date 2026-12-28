@@ -267,6 +267,15 @@ function pm_schema() {
         // 當天簽到資料：主題創建人按日期補充會議內容、簽到相片和文件（pm_files module = signin_day，field = photo / doc）
         "CREATE TABLE IF NOT EXISTS `pm_signin_days` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `topic_id` INT UNSIGNED NOT NULL, `sign_date` DATE NOT NULL, `content` TEXT NULL,
             `user_id` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL, PRIMARY KEY (`id`), UNIQUE KEY `uk_sid_day` (`topic_id`, `sign_date`)) $t",
+        // 人臉打卡：每個用戶一張登記人像及 128 維特徵；記錄保存當時帳號姓名，刪除用戶後仍可稽核
+        "CREATE TABLE IF NOT EXISTS `pm_face_profiles` (`user_id` INT UNSIGNED NOT NULL, `file_id` INT UNSIGNED NOT NULL,
+            `descriptor` TEXT NOT NULL, `updated_by` INT UNSIGNED NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL, `updated_at` DATETIME NULL,
+            PRIMARY KEY (`user_id`), KEY `idx_fp_file` (`file_id`)) $t",
+        "CREATE TABLE IF NOT EXISTS `pm_face_logs` (`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `username` VARCHAR(50) NOT NULL DEFAULT '', `real_name` VARCHAR(50) NOT NULL DEFAULT '', `result` VARCHAR(4) NOT NULL,
+            `similarity` DECIMAL(5,2) NULL, `liveness` TINYINT NOT NULL DEFAULT 1, `live_pass` TINYINT NOT NULL DEFAULT 0,
+            `reason` VARCHAR(255) NOT NULL DEFAULT '', `ip` VARCHAR(45) NOT NULL DEFAULT '', `user_agent` VARCHAR(255) NOT NULL DEFAULT '', `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`id`), KEY `idx_fl_user` (`user_id`, `created_at`), KEY `idx_fl_result` (`result`, `created_at`)) $t",
         // 工程實務 - 維保合約
         "CREATE TABLE IF NOT EXISTS `pm_maint` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `title` VARCHAR(200) NOT NULL DEFAULT '',
             `contract_no` VARCHAR(100) NOT NULL DEFAULT '', `party` VARCHAR(255) NOT NULL DEFAULT '', `start_date` DATE NOT NULL, `end_date` DATE NOT NULL, `remark` TEXT NULL,
@@ -294,7 +303,7 @@ function pm_schema() {
     );
 }
 
-define('PM_SCHEMA_VER', '26');
+define('PM_SCHEMA_VER', '27');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {

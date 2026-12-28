@@ -53,6 +53,12 @@ function pm_file_allowed($f, $me) {
         $allow = menu_on('maint') && (bool)db_val('SELECT 1 FROM pm_maint m WHERE m.id = ? AND ' . maint_scope_sql('m'), array($rid));
     } elseif ($m === 'signin_day') {
         $allow = menu_on('signin') && (bool)db_val('SELECT 1 FROM pm_signin_days d JOIN pm_signin_topics t ON t.id = d.topic_id WHERE d.id = ? AND ' . signin_scope_sql('t'), array($rid));
+    } elseif ($m === 'face_profile') {
+        // 登記人像：管理員或本人；其他人不能讀取生物特徵相片
+        $allow = menu_on('face') && (is_admin() || $rid === (int)$me['id']);
+    } elseif ($m === 'face_log') {
+        // 現場抓拍：管理員查看全部，普通用戶只能查看自己的記錄
+        $allow = menu_on('face') && (is_admin() || (int)db_val('SELECT user_id FROM pm_face_logs WHERE id = ?', array($rid)) === (int)$me['id']);
     } elseif ($m === 'site_logo') {
         $allow = true;
     } elseif ($m === 'cover_header') {

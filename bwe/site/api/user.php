@@ -101,6 +101,7 @@ if ($act === 'delete') {
     if ($old['type'] === 'super' && !is_super()) fail('只有超級管理員才能刪除超級管理員帳號');
     if (db_val('SELECT id FROM pm_apprs WHERE user_id = ? LIMIT 1', array($id)) || db_val('SELECT id FROM pm_appr_steps WHERE user_id = ? LIMIT 1', array($id))) fail('該用戶已參與內部審批，不能刪除，可改為停用');
     if (db_val('SELECT id FROM pm_docs WHERE creator_id = ? LIMIT 1', array($id))) fail('該用戶已創建工程文件，不能刪除，可改為停用');
+    if (db_val('SELECT id FROM pm_face_logs WHERE user_id = ? LIMIT 1', array($id))) fail('該用戶已有人臉打卡記錄，為保留考勤稽核資料不能刪除，可改為停用');
     db_q('DELETE FROM pm_user_menu WHERE user_id = ?', array($id));
     db_q('DELETE FROM pm_user_pref WHERE user_id = ?', array($id));
     // 刪除該用戶的個人網盤文件
@@ -111,6 +112,9 @@ if ($act === 'delete') {
     }
     db_q('DELETE FROM pm_forum_pays WHERE user_id = ?', array($id));
     db_q('DELETE FROM pm_user_projects WHERE user_id = ?', array($id));
+    // 無打卡記錄時才可刪除用戶；同時移除其生物特徵及登記人像
+    db_q('DELETE FROM pm_face_profiles WHERE user_id = ?', array($id));
+    files_delete('face_profile', $id);
     db_q('DELETE FROM pm_users WHERE id = ?', array($id));
     ok('刪除成功');
 }
