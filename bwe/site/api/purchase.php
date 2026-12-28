@@ -67,7 +67,7 @@ function po_filter() {
 }
 
 function po_rows($where, $args, $limit = null, $offset = 0) {
-    $sql = 'SELECT m.*, p.code AS project_code, p.name AS project_name, md.doc_no AS mat_doc_no, md.status AS mat_status, ' . po_name_sql('u') . ' AS user_name, ' . po_name_sql('b') . ' AS buyer_name, ' . po_name_sql('s') . ' AS status_name
+    $sql = 'SELECT m.*, p.code AS project_code, p.name AS project_name, md.doc_no AS mat_doc_no, md.title AS mat_doc_title, md.status AS mat_status, ' . po_name_sql('u') . ' AS user_name, ' . po_name_sql('b') . ' AS buyer_name, ' . po_name_sql('s') . ' AS status_name
             FROM pm_purchase m LEFT JOIN pm_projects p ON p.id = m.project_id LEFT JOIN pm_docs md ON md.id = m.mat_doc_id LEFT JOIN pm_users u ON u.id = m.user_id LEFT JOIN pm_users b ON b.id = m.buyer_id LEFT JOIN pm_users s ON s.id = m.status_by
             WHERE ' . implode(' AND ', $where) . ' ORDER BY m.id DESC';
     if ($limit !== null) $sql .= ' LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset;
@@ -206,14 +206,14 @@ if ($act === 'export') {
     header('Content-Type: application/vnd.ms-excel; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     header("Content-Disposition: attachment; filename=\"purchase.xls\"; filename*=UTF-8''" . rawurlencode('材料采購_' . date('YmdHi') . '.xls'));
-    $heads = array('序', '采購單號', '項目', '材料名稱', '型號', '數量', '單位', '參考價（MOP）', 'MAT 報審編號', 'MAT 報審狀態', '參考網址', '參考附件', '下單人', '采購人', '狀態', '最後更新日期時間', '下單日期', '采購周期（天）', '預計到貨日', '到貨日期', '備註');
+    $heads = array('序', '采購單號', '項目', '材料名稱', '型號', '數量', '單位', '參考價（MOP）', 'MAT 報審編號', 'MAT 文件標題', 'MAT 報審狀態', '參考網址', '參考附件', '下單人', '采購人', '狀態', '最後更新日期時間', '下單日期', '采購周期（天）', '預計到貨日', '到貨日期', '備註');
     echo "\xEF\xBB\xBF<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/></head><body><table border=\"1\"><tr>";
     foreach ($heads as $x) echo '<th>' . h($x) . '</th>';
     echo '</tr>';
     $n = 0;
     foreach (po_rows($where, $args) as $r) {
         $line = array(++$n, $r['sn'], trim($r['project_code'] . ' ' . $r['project_name']), $r['name'], $r['model'], $r['qty'], $r['unit'], $r['ref_price'],
-            (string)$r['mat_doc_no'], $r['mat_status_text'], $r['ref_url'],
+            (string)$r['mat_doc_no'], (string)$r['mat_doc_title'], $r['mat_status_text'], $r['ref_url'],
             implode('、', array_column($r['files_ref'], 'name')), $r['user_name'], $r['buyer_name'], $r['status_text'] . ($r['late'] ? '（已逾期）' : ''), (string)$r['status_at'],
             $r['order_date'], $r['lead_days'], $r['eta'], (string)$r['arrived_date'], (string)$r['remark']);
         echo '<tr' . ($r['late'] ? ' style="color:#d93025;"' : '') . '>';
