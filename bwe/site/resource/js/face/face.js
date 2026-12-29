@@ -323,6 +323,13 @@ window.PMFace = (function () {
             var a = $(this).data('r');
             if (a === 'reload') return PM.reload(rdg);
             if (a === 'export') window.open(api + '?act=export&' + $(U + '_rtb form').serialize());
+            if (a === 'delete' && cfg.admin) {
+                var r = PM.selected(rdg); if (!r) return;
+                var pairNote = r.clock_type === 'in' ? '如此上班記錄已配對落班，對應落班記錄及雙方抓拍也會一併刪除。' : '';
+                PM.confirm('確定永久刪除「' + (r.real_name || r.username) + '」於 ' + r.created_at + ' 的' + r.clock_type_text + '記錄及現場抓拍嗎？此操作不可恢復。' + pairNote, function () {
+                    PM.post(api + '?act=delete_log', {id: r.id}, function () { PM.reload(rdg); });
+                });
+            }
         });
         $(U + '_tabs').tabs({onSelect: function (title, index) { if (index !== 0) stopCamera(); }});
         $(U).closest('.panel-body').on('remove', function () { stopCamera(false); });

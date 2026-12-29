@@ -333,6 +333,30 @@ if ($act === 'enroll') {
     ok('已保存「' . user_label($target) . '」的人像及人臉特徵', array('user_id' => (int)$target['id'], 'file_id' => $newId));
 }
 
+if ($act === 'delete_log') {
+    $id = param_int('id');
+    if ($id <= 0) fail('請選擇要刪除的打卡記錄');
+    $deleted = db_tx(function () use ($id) {
+        $target = db_row('SELECT id, clock_type FROM pm_face_logs WHERE id = ? FOR UPDATE', array($id));
+        if (!$target) throw new PmError('打卡記錄不存在或已被刪除');
+        $ids = array($id);
+        // 刪除已配對的上班記錄時，一併刪除其落班記錄，避免留下失去上班依據的工時。
+        if ($target['clock_type'] === 'in') {
+            foreach (db_rows('SELECT id FROM pm_face_logs WHERE in_log_id = ? FOR UPDATE', array($id)) as $paired) $ids[] = (int)$paired['id'];
+        }
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $files = db_rows("SELECT id, file_path FROM pm_files WHERE module = 'face_log' AND ref_id IN ($marks)", $ids);
+        db_q("DELETE FROM pm_files WHERE module = 'face_log' AND ref_id IN ($marks)", $ids);
+        db_q("DELETE FROM pm_face_logs WHERE id IN ($marks)", $ids);
+        return array('ids' => $ids, 'paths' => array_column($files, 'file_path'));
+    });
+    // 實體文件在資料庫交易成功後移除；即使文件已不存在，也不影響記錄刪除結果。
+    foreach (array_unique($deleted['paths']) as $path) file_unlink($path);
+    $count = count($deleted['ids']);
+    ok($count > 1 ? '已刪除上班及配對落班記錄，並移除相關現場抓拍' : '已刪除打卡記錄及相關現場抓拍',
+        array('deleted' => $count, 'deleted_ids' => $deleted['ids']));
+}
+
 if ($act === 'delete_profile') {
     $target = face_target(param_int('user_id'));
     if (!face_profile($target['id'])) fail('該用戶尚未登記人像');

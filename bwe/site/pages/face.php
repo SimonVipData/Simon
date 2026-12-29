@@ -37,7 +37,7 @@
                     <span><label>關鍵字：</label><input type="text" name="keyword" style="width:150px;" placeholder="帳號 / 姓名 / 原因"/></span>
                 </div>
                 <div class="search-toolbar">
-                    <span style="float:left;"><a class="easyui-linkbutton" icon="icon-print" data-r="export">導出 XLS</a><a class="easyui-linkbutton" icon="icon-reload" data-r="reload">刷新</a></span>
+                    <span style="float:left;"><a class="easyui-linkbutton" icon="icon-print" data-r="export">導出 XLS</a><?php if ($admin): ?><a class="easyui-linkbutton" icon="icon-remove" data-r="delete">刪除記錄</a><?php endif; ?><a class="easyui-linkbutton" icon="icon-reload" data-r="reload">刷新</a></span>
                     <span style="float:right;"><button class="btn btn-primary btn-small" type="submit">查詢</button>&nbsp;<button class="btn btn-small clear" type="button">清空</button></span>
                 </div>
             </form>
