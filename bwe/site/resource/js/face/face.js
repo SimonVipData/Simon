@@ -45,13 +45,21 @@ window.PMFace = (function () {
     function detectorOptions() { return new faceapi.TinyFaceDetectorOptions({inputSize: 416, scoreThreshold: 0.35}); }
 
     function init(cfg) {
-        var U = '#' + cfg.id, api = cfg.api, O = {config: {threshold: 80, liveness: 1}, profile: null};
+        var U = '#' + cfg.id, api = cfg.api, O = {config: {threshold: 80, liveness: 1}, profile: null, daily: null};
         var stream = null, running = false, runSeq = 0, $video = $(U + ' .pm-face-video'), video = $video[0];
         var rdg = U + '_rdg', udg = U + '_udg';
 
         function status(text, kind) {
             var colors = {ok: '#1a7f37', fail: '#c5221f', busy: '#1565c0', normal: '#333'};
             $(U + ' .pm-face-status').css({color: colors[kind || 'normal'], background: kind === 'fail' ? '#fff1f0' : (kind === 'ok' ? '#edf7ed' : '#f5f5f5')}).text(text);
+        }
+        function updateDaily(daily) {
+            O.daily = daily || null;
+            $(U + ' .pm-face-daily').text(daily ? daily.text : '正在讀取今天打卡狀態…');
+            $.each(['in', 'out'], function (i, type) {
+                var allowed = !!daily && (type === 'in' ? daily.can_in : daily.can_out);
+                $(U + ' a[data-f=start][data-type=' + type + ']').linkbutton(allowed ? 'enable' : 'disable');
+            });
         }
         function voice(passed) {
             try {
@@ -71,7 +79,7 @@ window.PMFace = (function () {
         }
         function stopCamera(showPlaceholder) {
             runSeq++; running = false;
-            $(U + ' a[data-f=start]').linkbutton('enable');
+            updateDaily(O.daily);
             if (stream) { $.each(stream.getTracks(), function (i, t) { t.stop(); }); stream = null; }
             $video.prop('srcObject', null);
             if (showPlaceholder !== false) $(U + ' .pm-face-placeholder').show().text('請先開啟攝像頭');
@@ -109,7 +117,8 @@ window.PMFace = (function () {
             var score = res.similarity === null || res.similarity === undefined ? '無相似度' : '相似度 ' + Number(res.similarity).toFixed(2) + '%（閾值 ' + Number(res.threshold).toFixed(1) + '%）';
             var work = res.work_text ? '　工作時間 ' + res.work_text : '';
             status((res.msg || (res.passed ? '打卡通過' : '打卡失敗')) + '　' + score + work + (res.reason ? '　' + res.reason : ''), res.passed ? 'ok' : 'fail');
-            voice(res.passed); PM.reload(rdg);
+            if (res.daily) updateDaily(res.daily);
+            voice(res.passed); PM.reload(rdg); loadOpts();
         }
         function submitAttempt(last, challenge, livePassed, frames, started, clientReason, clockType) {
             var fd = new FormData();
@@ -132,7 +141,7 @@ window.PMFace = (function () {
 
             function finish(passed, reason) {
                 if (seq !== runSeq) return;
-                running = false; $(U + ' a[data-f=start]').linkbutton('enable');
+                running = false; $(U + ' a[data-f=start]').linkbutton('disable');
                 submitAttempt(last, challenge, passed, frames, started, reason || '', clockType);
             }
             function loop() {
@@ -193,6 +202,10 @@ window.PMFace = (function () {
             if (clockType !== 'in' && clockType !== 'out') return;
             if (!O.profile) return PM.alert('您尚未登記人像相片，請聯絡管理員在「人臉打卡 → 設置」中上傳。');
             if (running) return;
+            if (!O.daily) { loadOpts(); return PM.alert('正在讀取今天打卡狀態，請稍後再試'); }
+            if ((clockType === 'in' && !O.daily.can_in) || (clockType === 'out' && !O.daily.can_out)) {
+                updateDaily(O.daily); return PM.alert(O.daily.text);
+            }
             try { if (window.speechSynthesis) window.speechSynthesis.resume(); } catch (e) {}
             models(cfg).then(function () {
                 if (!stream) return openCamera(function () { start(clockType); });
@@ -221,6 +234,7 @@ window.PMFace = (function () {
             $.getJSON(api, {act: 'opts'}, function (o) {
                 if (!o || !o.ok) return PM.alert(o && o.msg ? o.msg : '讀取人臉設置失敗');
                 O = o;
+                updateDaily(o.daily);
                 var p = o.profile;
                 $(U + ' .pm-face-profile').html(p ? '已登記人像：<a href="api/file.php?id=' + (+p.file_id) + '" target="_blank">查看相片</a>　更新：' + PM.esc(p.updated_at) : '<span style="color:#c5221f;">尚未登記人像，請聯絡管理員</span>');
                 $(U + ' .pm-face-config').text('閾值 ' + Number(o.config.threshold).toFixed(1) + '%；活體檢測' + (+o.config.liveness ? '啟用' : '停用'));
@@ -333,6 +347,7 @@ window.PMFace = (function () {
         });
         $(U + '_tabs').tabs({onSelect: function (title, index) { if (index !== 0) stopCamera(); }});
         $(U).closest('.panel-body').on('remove', function () { stopCamera(false); });
+        updateDaily(null);
         loadOpts();
     }
 

@@ -66,6 +66,19 @@ function face_work_text($seconds) {
     return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
 }
 
+/** 當天成功打卡狀態；日期以網站澳門時區為準。 */
+function face_daily_status($userId, $date = null, $forUpdate = false) {
+    $date = $date ?: date('Y-m-d');
+    $suffix = $forUpdate ? ' FOR UPDATE' : '';
+    $in = db_row("SELECT id, created_at FROM pm_face_logs WHERE user_id = ? AND result = 'pass' AND clock_type = 'in' AND DATE(created_at) = ? ORDER BY id DESC LIMIT 1" . $suffix, array((int)$userId, $date));
+    $out = db_row("SELECT id, created_at FROM pm_face_logs WHERE user_id = ? AND result = 'pass' AND clock_type = 'out' AND DATE(created_at) = ? ORDER BY id DESC LIMIT 1" . $suffix, array((int)$userId, $date));
+    $state = !$in ? 'need_in' : ($out ? 'done' : 'need_out');
+    $text = $state === 'need_in' ? '今天尚未上班打卡' : ($state === 'need_out' ? '已完成上班打卡，請進行落班打卡' : '今天已完成上班及落班打卡');
+    return array('date' => $date, 'state' => $state, 'can_in' => !$in, 'can_out' => $in && !$out,
+        'text' => $text, 'in_log_id' => $in ? (int)$in['id'] : null, 'out_log_id' => $out ? (int)$out['id'] : null,
+        'in_at' => $in ? $in['created_at'] : null, 'out_at' => $out ? $out['created_at'] : null);
+}
+
 function face_capture() {
     $data = param('snapshot');
     if ($data === '') return null;
@@ -117,7 +130,8 @@ function face_filters(&$where, &$args, $uid, $admin) {
 if ($act === 'opts') {
     $p = face_profile($uid);
     json_out(array('ok' => true, 'is_admin' => is_admin(), 'user' => array('id' => $uid, 'username' => $me['username'], 'real_name' => $me['real_name']),
-        'config' => face_cfg(), 'profile' => $p ? array('file_id' => (int)$p['file_id'], 'file_name' => $p['file_name'], 'updated_at' => $p['updated_at']) : null));
+        'config' => face_cfg(), 'daily' => face_daily_status($uid),
+        'profile' => $p ? array('file_id' => (int)$p['file_id'], 'file_name' => $p['file_name'], 'updated_at' => $p['updated_at']) : null));
 }
 
 if ($act === 'list') {
@@ -200,36 +214,44 @@ if ($act === 'clock') {
     if (!$passed && !$reasons) $reasons[] = '人臉核身失敗';
     $reason = mb_substr(implode('；', array_unique($reasons)), 0, 255);
     $created = now();
-    $clock = db_tx(function () use ($uid, $me, $passed, $similarity, $cfg, $livePassed, &$reason, $capture, $created, $clockType) {
-        $inLogId = null;
-        $workSeconds = null;
-        $inCreatedAt = null;
-        if ($passed && $clockType === 'out') {
-            // 取最近一個尚未配對的成功上班記錄；交易鎖及唯一索引避免同一上班記錄被重複配對。
-            $in = db_row("SELECT i.id, i.created_at FROM pm_face_logs i
-                          WHERE i.user_id = ? AND i.result = 'pass' AND i.clock_type = 'in' AND i.created_at <= ?
-                            AND NOT EXISTS (SELECT 1 FROM pm_face_logs o WHERE o.in_log_id = i.id)
-                          ORDER BY i.id DESC LIMIT 1 FOR UPDATE", array($uid, $created));
-            if ($in) {
-                $inLogId = (int)$in['id'];
-                $inCreatedAt = $in['created_at'];
-                $workSeconds = max(0, strtotime($created) - strtotime($in['created_at']));
-            } else {
-                $reason = '沒有可配對的上班打卡記錄，未能計算工作時間';
+    $day = date('Y-m-d', strtotime($created));
+    // 每位用戶一個伺服器端互斥鎖，避免雙擊或不同分頁同時通過每日順序檢查。
+    $lockName = 'pm_face_daily_' . $uid;
+    if (!(int)db_val('SELECT GET_LOCK(?, 10)', array($lockName))) fail('正在處理您另一個打卡請求，請稍後重試');
+    try {
+        $clock = db_tx(function () use ($uid, $me, $passed, $similarity, $cfg, $livePassed, &$reason, $capture, $created, $clockType, $day) {
+            $daily = face_daily_status($uid, $day, true);
+            if ($clockType === 'in' && !$daily['can_in']) {
+                throw new PmError($daily['state'] === 'done' ? '今天已完成上班及落班打卡，不能重複打卡' : '今天已完成上班打卡，請落班打卡');
             }
-        }
-        $id = db_insert('pm_face_logs', array('user_id' => $uid, 'username' => $me['username'], 'real_name' => $me['real_name'],
-            'result' => $passed ? 'pass' : 'fail', 'clock_type' => $clockType, 'in_log_id' => $inLogId, 'work_seconds' => $workSeconds,
-            'similarity' => $similarity, 'liveness' => (int)$cfg['liveness'], 'live_pass' => $livePassed ? 1 : 0,
-            'reason' => $reason, 'ip' => client_ip(), 'user_agent' => mb_substr(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', 0, 255), 'created_at' => $created));
-        face_capture_store($id, $capture, $uid);
-        return array('log_id' => $id, 'in_log_id' => $inLogId, 'work_seconds' => $workSeconds, 'in_created_at' => $inCreatedAt);
-    });
+            if ($clockType === 'out' && !$daily['can_out']) {
+                throw new PmError($daily['state'] === 'done' ? '今天已完成上班及落班打卡，不能重複打卡' : '請先完成今天的上班打卡');
+            }
+            $inLogId = null;
+            $workSeconds = null;
+            $inCreatedAt = null;
+            if ($passed && $clockType === 'out') {
+                // 落班只配對當天的成功上班記錄；互斥鎖及唯一索引防止重複結算。
+                $inLogId = (int)$daily['in_log_id'];
+                $inCreatedAt = $daily['in_at'];
+                $workSeconds = max(0, strtotime($created) - strtotime($inCreatedAt));
+            }
+            $id = db_insert('pm_face_logs', array('user_id' => $uid, 'username' => $me['username'], 'real_name' => $me['real_name'],
+                'result' => $passed ? 'pass' : 'fail', 'clock_type' => $clockType, 'in_log_id' => $inLogId, 'work_seconds' => $workSeconds,
+                'similarity' => $similarity, 'liveness' => (int)$cfg['liveness'], 'live_pass' => $livePassed ? 1 : 0,
+                'reason' => $reason, 'ip' => client_ip(), 'user_agent' => mb_substr(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', 0, 255), 'created_at' => $created));
+            face_capture_store($id, $capture, $uid);
+            return array('log_id' => $id, 'in_log_id' => $inLogId, 'work_seconds' => $workSeconds, 'in_created_at' => $inCreatedAt,
+                'daily' => face_daily_status($uid, $day, true));
+        });
+    } finally {
+        db_val('SELECT RELEASE_LOCK(?)', array($lockName));
+    }
     $typeText = face_clock_type_text($clockType);
     json_out(array('ok' => true, 'passed' => (bool)$passed, 'result' => $passed ? 'pass' : 'fail', 'clock_type' => $clockType, 'clock_type_text' => $typeText,
         'similarity' => $similarity, 'threshold' => $cfg['threshold'], 'liveness' => (int)$cfg['liveness'], 'live_pass' => (bool)$livePassed,
         'reason' => $reason, 'log_id' => $clock['log_id'], 'in_log_id' => $clock['in_log_id'], 'in_created_at' => $clock['in_created_at'],
-        'work_seconds' => $clock['work_seconds'], 'work_text' => face_work_text($clock['work_seconds']),
+        'work_seconds' => $clock['work_seconds'], 'work_text' => face_work_text($clock['work_seconds']), 'daily' => $clock['daily'],
         'created_at' => $created, 'msg' => $passed ? $typeText . '通過' : $typeText . '失敗'));
 }
 

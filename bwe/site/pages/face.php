@@ -11,6 +11,7 @@
             <div style="text-align:center;margin-bottom:8px;">
                 <span class="pm-face-profile">正在讀取人像登記狀態…</span>
                 <span class="pm-face-config" style="margin-left:15px;color:#666;"></span>
+                <span class="pm-face-daily" style="margin-left:15px;color:#1565c0;font-weight:bold;">正在讀取今天打卡狀態…</span>
             </div>
             <div class="pm-face-stage" style="position:relative;width:100%;max-width:640px;height:360px;margin:0 auto;background:#111;border:1px solid #bbb;overflow:hidden;text-align:center;">
                 <video class="pm-face-video" autoplay="autoplay" playsinline="playsinline" muted="muted" style="width:100%;height:100%;object-fit:contain;background:#111;"></video>
@@ -24,7 +25,7 @@
             </div>
             <div class="pm-face-status" role="status" aria-live="polite" style="min-height:30px;padding:8px;text-align:center;font-size:16px;font-weight:bold;background:#f5f5f5;border:1px solid #ddd;">尚未開始</div>
             <div class="pm-note" style="margin-top:8px;">活體檢測使用一次性隨機張口閉口／轉頭挑戰及連續畫面檢查，可降低相片、螢幕及影片冒充風險，但不能替代具硬件防偽能力的專業門禁設備。</div>
-            <div class="pm-note" style="margin-top:5px;">成功落班打卡會配對最近一次尚未結算的成功上班打卡，自動計算工作時間；沒有可配對上班記錄時仍保存落班記錄，並註明未能計算工時。</div>
+            <div class="pm-note" style="margin-top:5px;">每天須先完成上班打卡，才可落班打卡；上班後不能重複上班，落班後即完成當日打卡，兩項均不能重複。跨日會重新開放上班打卡。</div>
         </div>
     </div>
     <div title="打卡紀錄">
