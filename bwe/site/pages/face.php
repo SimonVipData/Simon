@@ -18,11 +18,13 @@
             </div>
             <div style="text-align:center;margin:10px 0;">
                 <a class="easyui-linkbutton" icon="icon-search" data-f="camera">開啟攝像頭</a>
-                <a class="easyui-linkbutton" icon="icon-ok" data-f="start">開始人臉打卡</a>
+                <a class="easyui-linkbutton" icon="icon-ok" data-f="start" data-type="in">上班打卡</a>
+                <a class="easyui-linkbutton" icon="icon-ok" data-f="start" data-type="out">落班打卡</a>
                 <a class="easyui-linkbutton" icon="icon-cancel" data-f="stop">關閉攝像頭</a>
             </div>
             <div class="pm-face-status" role="status" aria-live="polite" style="min-height:30px;padding:8px;text-align:center;font-size:16px;font-weight:bold;background:#f5f5f5;border:1px solid #ddd;">尚未開始</div>
-            <div class="pm-note" style="margin-top:8px;">活體檢測使用一次性隨機眨眼／轉頭挑戰及連續畫面檢查，可降低相片、螢幕及影片冒充風險，但不能替代具硬件防偽能力的專業門禁設備。</div>
+            <div class="pm-note" style="margin-top:8px;">活體檢測使用一次性隨機張口閉口／轉頭挑戰及連續畫面檢查，可降低相片、螢幕及影片冒充風險，但不能替代具硬件防偽能力的專業門禁設備。</div>
+            <div class="pm-note" style="margin-top:5px;">成功落班打卡會配對最近一次尚未結算的成功上班打卡，自動計算工作時間；沒有可配對上班記錄時仍保存落班記錄，並註明未能計算工時。</div>
         </div>
     </div>
     <div title="打卡紀錄">
@@ -31,6 +33,7 @@
                 <div class="search-content">
                     <span><label>日期：</label><input type="date" name="date_from" style="width:135px;"/> -- <input type="date" name="date_to" style="width:135px;"/></span>
                     <span><label>結果：</label><select name="result" style="width:110px;"><option value="">全部</option><option value="pass">打卡通過</option><option value="fail">打卡失敗</option></select></span>
+                    <span><label>類型：</label><select name="clock_type" style="width:110px;"><option value="">全部</option><option value="in">上班打卡</option><option value="out">落班打卡</option></select></span>
                     <span><label>關鍵字：</label><input type="text" name="keyword" style="width:150px;" placeholder="帳號 / 姓名 / 原因"/></span>
                 </div>
                 <div class="search-toolbar">

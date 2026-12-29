@@ -31,15 +31,16 @@ window.PMFace = (function () {
         $.each(points, function (i, p) { x += p.x; y += p.y; });
         return {x: x / points.length, y: y / points.length};
     }
-    function eyeRatio(eye) {
-        var w = pointDistance(eye[0], eye[3]);
-        return w ? (pointDistance(eye[1], eye[5]) + pointDistance(eye[2], eye[4])) / (2 * w) : 0;
+    function mouthRatio(mouth) {
+        // 68 點模型：60/64 為內唇左右角，62/66、63/65 為內唇上下點。
+        var width = pointDistance(mouth[12], mouth[16]);
+        return width ? (pointDistance(mouth[14], mouth[18]) + pointDistance(mouth[15], mouth[17])) / (2 * width) : 0;
     }
     function faceMetrics(landmarks) {
-        var left = landmarks.getLeftEye(), right = landmarks.getRightEye(), nose = landmarks.getNose();
+        var left = landmarks.getLeftEye(), right = landmarks.getRightEye(), nose = landmarks.getNose(), mouth = landmarks.getMouth();
         var lc = center(left), rc = center(right), nc = center(nose.slice(0, 4));
         var eyeWidth = Math.max(1, pointDistance(lc, rc));
-        return {ear: (eyeRatio(left) + eyeRatio(right)) / 2, yaw: (nc.x - (lc.x + rc.x) / 2) / eyeWidth};
+        return {mouth: mouthRatio(mouth), yaw: (nc.x - (lc.x + rc.x) / 2) / eyeWidth};
     }
     function detectorOptions() { return new faceapi.TinyFaceDetectorOptions({inputSize: 416, scoreThreshold: 0.35}); }
 
@@ -89,7 +90,7 @@ window.PMFace = (function () {
                 $(U + ' .pm-face-placeholder').hide();
                 var played = video.play();
                 if (played && played.catch) played.catch(function () {});
-                status('攝像頭已開啟，請保持正面並點擊「開始人臉打卡」', 'normal');
+                status('攝像頭已開啟，請保持正面並選擇「上班打卡」或「落班打卡」', 'normal');
                 if (done) done();
             }).catch(function (e) {
                 stopCamera();
@@ -106,12 +107,14 @@ window.PMFace = (function () {
         }
         function showResult(res) {
             var score = res.similarity === null || res.similarity === undefined ? '無相似度' : '相似度 ' + Number(res.similarity).toFixed(2) + '%（閾值 ' + Number(res.threshold).toFixed(1) + '%）';
-            status((res.passed ? '打卡通過' : '打卡失敗') + '　' + score + (res.reason ? '　' + res.reason : ''), res.passed ? 'ok' : 'fail');
+            var work = res.work_text ? '　工作時間 ' + res.work_text : '';
+            status((res.msg || (res.passed ? '打卡通過' : '打卡失敗')) + '　' + score + work + (res.reason ? '　' + res.reason : ''), res.passed ? 'ok' : 'fail');
             voice(res.passed); PM.reload(rdg);
         }
-        function submitAttempt(last, challenge, livePassed, frames, started, clientReason) {
+        function submitAttempt(last, challenge, livePassed, frames, started, clientReason, clockType) {
             var fd = new FormData();
             if (last && last.descriptor) fd.append('descriptor', JSON.stringify(descriptorArray(last.descriptor)));
+            fd.append('clock_type', clockType);
             fd.append('snapshot', snapshot());
             fd.append('client_reason', clientReason || '');
             if (challenge) {
@@ -121,16 +124,16 @@ window.PMFace = (function () {
             status('正在保存抓拍及由伺服器核實結果…', 'busy');
             PM.post(api + '?act=clock', fd, showResult);
         }
-        function recognize(challenge) {
-            var seq = ++runSeq, started = Date.now(), frames = 0, stable = 0, baselineYaw = [], baselineEar = [];
-            var baseYaw = null, baseEar = null, closed = false, turned = false, livePassed = !challenge, last = null;
+        function recognize(challenge, clockType) {
+            var seq = ++runSeq, started = Date.now(), frames = 0, stable = 0, baselineYaw = [], baselineMouth = [];
+            var baseYaw = null, baseMouth = null, opened = false, turned = false, livePassed = !challenge, last = null;
             running = true; $(U + ' a[data-f=start]').linkbutton('disable');
             status(challenge ? '請先保持正面，準備活體檢測…' : '請保持正面，正在辨識…', 'busy');
 
             function finish(passed, reason) {
                 if (seq !== runSeq) return;
                 running = false; $(U + ' a[data-f=start]').linkbutton('enable');
-                submitAttempt(last, challenge, passed, frames, started, reason || '');
+                submitAttempt(last, challenge, passed, frames, started, reason || '', clockType);
             }
             function loop() {
                 if (seq !== runSeq || !running || !stream) return;
@@ -149,30 +152,35 @@ window.PMFace = (function () {
                     last = r; frames++; stable++;
                     var m = faceMetrics(r.landmarks);
                     if (challenge && baseYaw === null) {
-                        baselineYaw.push(m.yaw); baselineEar.push(m.ear);
-                        status('請保持正面（' + Math.min(baselineYaw.length, 5) + '/5）', 'busy');
+                        baselineYaw.push(m.yaw); baselineMouth.push(m.mouth);
+                        status(challenge.action === 'mouth' ? '請先閉口並保持正面（' + Math.min(baselineYaw.length, 5) + '/5）' : '請保持正面（' + Math.min(baselineYaw.length, 5) + '/5）', 'busy');
                         if (baselineYaw.length >= 5) {
-                            baselineYaw.sort(function (a, b) { return a - b; }); baselineEar.sort(function (a, b) { return a - b; });
-                            baseYaw = baselineYaw[2]; baseEar = Math.max(0.12, baselineEar[2]);
+                            baselineYaw.sort(function (a, b) { return a - b; }); baselineMouth.sort(function (a, b) { return a - b; });
+                            baseYaw = baselineYaw[2]; baseMouth = baselineMouth[2];
                         }
                         return;
                     }
                     if (challenge && !livePassed) {
-                        if (challenge.action === 'blink') {
-                            if (m.ear < baseEar * 0.72 && m.ear < 0.26) closed = true;
-                            if (closed && m.ear > baseEar * 0.82) livePassed = true;
-                            status(closed ? '檢測到眨眼，請睜眼' : challenge.text, 'busy');
+                        if (challenge.action === 'mouth') {
+                            var openAt = Math.max(0.22, baseMouth + 0.10, baseMouth * 1.45);
+                            var closeAt = Math.max(0.12, baseMouth + 0.035, baseMouth * 1.12);
+                            if (!opened && m.mouth >= openAt) opened = true;
+                            if (opened && m.mouth <= closeAt) livePassed = true;
+                            status(opened ? '已檢測張口，請閉口' : challenge.text, 'busy');
                         } else {
                             var delta = m.yaw - baseYaw;
                             if (!turned && Math.abs(delta) >= 0.12) turned = true;
                             if (turned && Math.abs(delta) <= 0.075) livePassed = true;
                             status(turned ? '動作已檢測，請轉回正面' : challenge.text, 'busy');
                         }
-                        if (livePassed) return finish(true, '');
-                        return;
+                        if (!livePassed) return;
                     }
-                    if (!challenge && stable < 5) { status('正在穩定人臉畫面（' + stable + '/5）', 'busy'); return; }
-                    if (!challenge) finish(true, '');
+                    if (challenge) {
+                        if (frames < 8 || Date.now() - started < 1500) { status('活體動作已完成，請保持正面…', 'busy'); return; }
+                        return finish(true, '');
+                    }
+                    if (stable < 5) { status('正在穩定人臉畫面（' + stable + '/5）', 'busy'); return; }
+                    finish(true, '');
                 }).catch(function () {
                     if (seq === runSeq && running) status('人臉運算暫時失敗，正在重試…', 'busy');
                 }).then(function () {
@@ -181,27 +189,31 @@ window.PMFace = (function () {
             }
             loop();
         }
-        function start() {
+        function start(clockType) {
+            if (clockType !== 'in' && clockType !== 'out') return;
             if (!O.profile) return PM.alert('您尚未登記人像相片，請聯絡管理員在「人臉打卡 → 設置」中上傳。');
             if (running) return;
             try { if (window.speechSynthesis) window.speechSynthesis.resume(); } catch (e) {}
             models(cfg).then(function () {
-                if (!stream) return openCamera(start);
+                if (!stream) return openCamera(function () { start(clockType); });
                 if (O.config.liveness) {
-                    PM.post(api + '?act=challenge', {}, function (ch) { recognize(ch); });
-                } else recognize(null);
+                    PM.post(api + '?act=challenge', {}, function (ch) { recognize(ch, clockType); });
+                } else recognize(null, clockType);
             }).catch(function () { status('人臉模型載入失敗，請檢查網絡後重試', 'fail'); });
         }
 
         PM.grid(rdg, {url: api + '?act=list', columns: [[
             {field: 'created_at', title: '日期時間', width: 145, align: 'center'},
+            {field: 'clock_type_text', title: '打卡類型', width: 85, align: 'center'},
             {field: 'username', title: '帳號', width: 90, align: 'center'},
             {field: 'real_name', title: '姓名', width: 100},
             {field: 'result', title: '結果', width: 85, align: 'center', formatter: function (v) { return v === 'pass' ? '<span style="color:#1a7f37;font-weight:bold;">打卡通過</span>' : '<span style="color:#c5221f;font-weight:bold;">打卡失敗</span>'; }},
+            {field: 'in_created_at', title: '上班時間', width: 145, align: 'center'},
+            {field: 'work_text', title: '工作時間', width: 95, align: 'center'},
             {field: 'similarity', title: '相似度', width: 80, align: 'center', formatter: function (v) { return v === null || v === undefined ? '' : Number(v).toFixed(2) + '%'; }},
             {field: 'liveness', title: '活體檢測', width: 80, align: 'center', formatter: function (v, r) { return !+v ? '未啟用' : (+r.live_pass ? '<span style="color:#1a7f37">通過</span>' : '<span style="color:#c5221f">失敗</span>'); }},
             {field: 'capture_id', title: '現場抓拍', width: 100, align: 'center', formatter: function (v) { return v ? '<a href="api/file.php?id=' + (+v) + '" target="_blank"><img src="api/file.php?id=' + (+v) + '" style="width:72px;height:48px;object-fit:cover;border:1px solid #ccc;"/></a>' : '無'; }},
-            {field: 'reason', title: '失敗原因', width: 200},
+            {field: 'reason', title: '備註／失敗原因', width: 220},
             {field: 'ip', title: 'IP', width: 105, align: 'center'}
         ]]});
 
@@ -304,7 +316,7 @@ window.PMFace = (function () {
         $(U).on('click', 'a[data-f]', function () {
             var a = $(this).data('f');
             if (a === 'camera') openCamera();
-            else if (a === 'start') start();
+            else if (a === 'start') start($(this).attr('data-type'));
             else if (a === 'stop') { stopCamera(); status('攝像頭已關閉', 'normal'); }
         });
         $(U + '_rtb').on('click', 'a[data-r]', function () {

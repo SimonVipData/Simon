@@ -273,9 +273,11 @@ function pm_schema() {
             PRIMARY KEY (`user_id`), KEY `idx_fp_file` (`file_id`)) $t",
         "CREATE TABLE IF NOT EXISTS `pm_face_logs` (`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
             `username` VARCHAR(50) NOT NULL DEFAULT '', `real_name` VARCHAR(50) NOT NULL DEFAULT '', `result` VARCHAR(4) NOT NULL,
+            `clock_type` VARCHAR(8) NOT NULL DEFAULT 'in', `in_log_id` BIGINT UNSIGNED NULL DEFAULT NULL, `work_seconds` INT UNSIGNED NULL,
             `similarity` DECIMAL(5,2) NULL, `liveness` TINYINT NOT NULL DEFAULT 1, `live_pass` TINYINT NOT NULL DEFAULT 0,
             `reason` VARCHAR(255) NOT NULL DEFAULT '', `ip` VARCHAR(45) NOT NULL DEFAULT '', `user_agent` VARCHAR(255) NOT NULL DEFAULT '', `created_at` DATETIME NOT NULL,
-            PRIMARY KEY (`id`), KEY `idx_fl_user` (`user_id`, `created_at`), KEY `idx_fl_result` (`result`, `created_at`)) $t",
+            PRIMARY KEY (`id`), UNIQUE KEY `uk_fl_in_log` (`in_log_id`), KEY `idx_fl_user` (`user_id`, `created_at`), KEY `idx_fl_result` (`result`, `created_at`),
+            KEY `idx_fl_type` (`clock_type`, `created_at`)) $t",
         // 工程實務 - 維保合約
         "CREATE TABLE IF NOT EXISTS `pm_maint` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT, `project_id` INT UNSIGNED NOT NULL DEFAULT 0, `title` VARCHAR(200) NOT NULL DEFAULT '',
             `contract_no` VARCHAR(100) NOT NULL DEFAULT '', `party` VARCHAR(255) NOT NULL DEFAULT '', `start_date` DATE NOT NULL, `end_date` DATE NOT NULL, `remark` TEXT NULL,
@@ -303,7 +305,7 @@ function pm_schema() {
     );
 }
 
-define('PM_SCHEMA_VER', '27');
+define('PM_SCHEMA_VER', '28');
 
 /** 首次訪問建表並寫入初始數據；之後按版本做增量升級 */
 function pm_install_if_needed() {
@@ -374,6 +376,16 @@ function pm_migrate() {
     ));
     if (!db_rows("SHOW INDEX FROM pm_purchase WHERE Key_name = 'idx_po_mat'")) {
         db()->exec('ALTER TABLE pm_purchase ADD KEY `idx_po_mat` (`mat_doc_id`)');
+    }
+    // 人臉打卡：上班／落班類型、配對的上班記錄及自動工時；NULL 表示未配對，可重複
+    pm_add_cols('pm_face_logs', array(
+        'clock_type' => "VARCHAR(8) NOT NULL DEFAULT 'in'", 'in_log_id' => 'BIGINT UNSIGNED NULL DEFAULT NULL', 'work_seconds' => 'INT UNSIGNED NULL',
+    ));
+    if (!db_rows("SHOW INDEX FROM pm_face_logs WHERE Key_name = 'uk_fl_in_log'")) {
+        db()->exec('ALTER TABLE pm_face_logs ADD UNIQUE KEY `uk_fl_in_log` (`in_log_id`)');
+    }
+    if (!db_rows("SHOW INDEX FROM pm_face_logs WHERE Key_name = 'idx_fl_type'")) {
+        db()->exec('ALTER TABLE pm_face_logs ADD KEY `idx_fl_type` (`clock_type`, `created_at`)');
     }
     // 工作清單所屬項目（0 = 舊記錄，未指定項目）
     pm_add_cols('pm_worklist', array('project_id' => 'INT UNSIGNED NOT NULL DEFAULT 0'));

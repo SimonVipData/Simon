@@ -56,6 +56,16 @@ function face_similarity($a, $b) {
     return round(max(0.0, min(100.0, 100.0 * (1.0 - $distance / 2.0))), 2);
 }
 
+function face_clock_type_text($type) {
+    return $type === 'in' ? '上班打卡' : ($type === 'out' ? '落班打卡' : '未分類');
+}
+
+function face_work_text($seconds) {
+    if ($seconds === null || $seconds === '') return '';
+    $seconds = max(0, (int)$seconds);
+    return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+}
+
 function face_capture() {
     $data = param('snapshot');
     if ($data === '') return null;
@@ -95,6 +105,7 @@ function face_filters(&$where, &$args, $uid, $admin) {
         if ($d) { $where[] = "DATE(l.created_at) $op ?"; $args[] = $d; }
     }
     if (param('result') === 'pass' || param('result') === 'fail') { $where[] = 'l.result = ?'; $args[] = param('result'); }
+    if (param('clock_type') === 'in' || param('clock_type') === 'out') { $where[] = 'l.clock_type = ?'; $args[] = param('clock_type'); }
     $kw = param('keyword');
     if ($kw !== '') {
         $where[] = '(l.username LIKE ? OR l.real_name LIKE ? OR l.reason LIKE ?)';
@@ -114,7 +125,8 @@ if ($act === 'list') {
     list($limit, $offset) = page_args();
     $w = implode(' AND ', $where);
     $total = (int)db_val("SELECT COUNT(*) FROM pm_face_logs l WHERE $w", $args);
-    $rows = db_rows("SELECT l.*, f.id AS capture_id FROM pm_face_logs l
+    $rows = db_rows("SELECT l.*, i.created_at AS in_created_at, f.id AS capture_id FROM pm_face_logs l
+                     LEFT JOIN pm_face_logs i ON i.id = l.in_log_id
                      LEFT JOIN pm_files f ON f.module = 'face_log' AND f.ref_id = l.id AND f.field = 'capture'
                      WHERE $w ORDER BY l.id DESC LIMIT $limit OFFSET $offset", $args);
     foreach ($rows as &$r) {
@@ -122,6 +134,10 @@ if ($act === 'list') {
         $r['liveness'] = (int)$r['liveness'];
         $r['live_pass'] = (int)$r['live_pass'];
         $r['capture_id'] = $r['capture_id'] ? (int)$r['capture_id'] : 0;
+        $r['in_log_id'] = (int)$r['in_log_id'];
+        $r['work_seconds'] = $r['work_seconds'] === null ? null : (int)$r['work_seconds'];
+        $r['clock_type_text'] = face_clock_type_text($r['clock_type']);
+        $r['work_text'] = face_work_text($r['work_seconds']);
     }
     unset($r);
     json_out(array('total' => $total, 'rows' => $rows));
@@ -130,7 +146,7 @@ if ($act === 'list') {
 if ($act === 'challenge') {
     if (!face_profile($uid)) fail('請先聯絡管理員登記您的人像相片');
     $actions = array(
-        'blink' => '請自然眨眼一次，然後睜眼',
+        'mouth' => '請張口一次，然後閉口',
         'left' => '請按箭頭慢慢向左轉頭 ←，再轉回正面',
         'right' => '請按箭頭慢慢向右轉頭 →，再轉回正面',
     );
@@ -142,6 +158,8 @@ if ($act === 'challenge') {
 }
 
 if ($act === 'clock') {
+    $clockType = param('clock_type');
+    if ($clockType !== 'in' && $clockType !== 'out') fail('請選擇上班打卡或落班打卡');
     $cfg = face_cfg();
     $profile = face_profile($uid);
     $descriptor = face_descriptor(param('descriptor'));
@@ -182,34 +200,57 @@ if ($act === 'clock') {
     if (!$passed && !$reasons) $reasons[] = '人臉核身失敗';
     $reason = mb_substr(implode('；', array_unique($reasons)), 0, 255);
     $created = now();
-    $logId = db_tx(function () use ($uid, $me, $passed, $similarity, $cfg, $livePassed, $reason, $capture, $created) {
+    $clock = db_tx(function () use ($uid, $me, $passed, $similarity, $cfg, $livePassed, &$reason, $capture, $created, $clockType) {
+        $inLogId = null;
+        $workSeconds = null;
+        $inCreatedAt = null;
+        if ($passed && $clockType === 'out') {
+            // 取最近一個尚未配對的成功上班記錄；交易鎖及唯一索引避免同一上班記錄被重複配對。
+            $in = db_row("SELECT i.id, i.created_at FROM pm_face_logs i
+                          WHERE i.user_id = ? AND i.result = 'pass' AND i.clock_type = 'in' AND i.created_at <= ?
+                            AND NOT EXISTS (SELECT 1 FROM pm_face_logs o WHERE o.in_log_id = i.id)
+                          ORDER BY i.id DESC LIMIT 1 FOR UPDATE", array($uid, $created));
+            if ($in) {
+                $inLogId = (int)$in['id'];
+                $inCreatedAt = $in['created_at'];
+                $workSeconds = max(0, strtotime($created) - strtotime($in['created_at']));
+            } else {
+                $reason = '沒有可配對的上班打卡記錄，未能計算工作時間';
+            }
+        }
         $id = db_insert('pm_face_logs', array('user_id' => $uid, 'username' => $me['username'], 'real_name' => $me['real_name'],
-            'result' => $passed ? 'pass' : 'fail', 'similarity' => $similarity, 'liveness' => (int)$cfg['liveness'], 'live_pass' => $livePassed ? 1 : 0,
+            'result' => $passed ? 'pass' : 'fail', 'clock_type' => $clockType, 'in_log_id' => $inLogId, 'work_seconds' => $workSeconds,
+            'similarity' => $similarity, 'liveness' => (int)$cfg['liveness'], 'live_pass' => $livePassed ? 1 : 0,
             'reason' => $reason, 'ip' => client_ip(), 'user_agent' => mb_substr(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', 0, 255), 'created_at' => $created));
         face_capture_store($id, $capture, $uid);
-        return $id;
+        return array('log_id' => $id, 'in_log_id' => $inLogId, 'work_seconds' => $workSeconds, 'in_created_at' => $inCreatedAt);
     });
-    json_out(array('ok' => true, 'passed' => (bool)$passed, 'result' => $passed ? 'pass' : 'fail', 'similarity' => $similarity,
-        'threshold' => $cfg['threshold'], 'liveness' => (int)$cfg['liveness'], 'live_pass' => (bool)$livePassed,
-        'reason' => $reason, 'log_id' => $logId, 'created_at' => $created, 'msg' => $passed ? '打卡通過' : '打卡失敗'));
+    $typeText = face_clock_type_text($clockType);
+    json_out(array('ok' => true, 'passed' => (bool)$passed, 'result' => $passed ? 'pass' : 'fail', 'clock_type' => $clockType, 'clock_type_text' => $typeText,
+        'similarity' => $similarity, 'threshold' => $cfg['threshold'], 'liveness' => (int)$cfg['liveness'], 'live_pass' => (bool)$livePassed,
+        'reason' => $reason, 'log_id' => $clock['log_id'], 'in_log_id' => $clock['in_log_id'], 'in_created_at' => $clock['in_created_at'],
+        'work_seconds' => $clock['work_seconds'], 'work_text' => face_work_text($clock['work_seconds']),
+        'created_at' => $created, 'msg' => $passed ? $typeText . '通過' : $typeText . '失敗'));
 }
 
 if ($act === 'export') {
     face_filters($where, $args, $uid, is_admin());
-    $rows = db_rows("SELECT l.*, (f.id IS NOT NULL) AS has_capture FROM pm_face_logs l
+    $rows = db_rows("SELECT l.*, i.created_at AS in_created_at, (f.id IS NOT NULL) AS has_capture FROM pm_face_logs l
+                     LEFT JOIN pm_face_logs i ON i.id = l.in_log_id
                      LEFT JOIN pm_files f ON f.module = 'face_log' AND f.ref_id = l.id AND f.field = 'capture'
                      WHERE " . implode(' AND ', $where) . ' ORDER BY l.id DESC', $args);
     header('Content-Type: application/vnd.ms-excel; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     header("Content-Disposition: attachment; filename=\"face_attendance.xls\"; filename*=UTF-8''" . rawurlencode('人臉打卡_' . date('YmdHi') . '.xls'));
-    $heads = array('日期時間', '帳號', '姓名', '結果', '相似度(%)', '活體檢測', '失敗原因', '現場抓拍', 'IP');
+    $heads = array('日期時間', '打卡類型', '帳號', '姓名', '結果', '上班時間', '工作時間', '相似度(%)', '活體檢測', '備註／失敗原因', '現場抓拍', 'IP');
     echo "\xEF\xBB\xBF<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/></head><body><table border=\"1\"><tr>";
     foreach ($heads as $x) echo '<th>' . h($x) . '</th>';
     echo '</tr>';
     foreach ($rows as $r) {
-        $line = array($r['created_at'], $r['username'], $r['real_name'], $r['result'] === 'pass' ? '打卡通過' : '打卡失敗',
+        $line = array($r['created_at'], face_clock_type_text($r['clock_type']), $r['username'], $r['real_name'], $r['result'] === 'pass' ? '打卡通過' : '打卡失敗',
+            $r['in_created_at'] ? $r['in_created_at'] : '', face_work_text($r['work_seconds']),
             $r['similarity'] === null ? '' : $r['similarity'], !$r['liveness'] ? '未啟用' : ($r['live_pass'] ? '通過' : '失敗'),
-            $r['result'] === 'pass' ? '' : $r['reason'], $r['has_capture'] ? '已保存' : '無', $r['ip']);
+            $r['reason'], $r['has_capture'] ? '已保存' : '無', $r['ip']);
         echo '<tr>';
         foreach ($line as $x) echo '<td style="mso-number-format:\'\\@\';">' . h($x) . '</td>';
         echo '</tr>';
