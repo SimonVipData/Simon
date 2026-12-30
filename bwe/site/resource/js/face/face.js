@@ -58,7 +58,8 @@ window.PMFace = (function () {
             $(U + ' .pm-face-daily').text(daily ? daily.text : '正在讀取今天打卡狀態…');
             $.each(['in', 'out'], function (i, type) {
                 var allowed = !!daily && (type === 'in' ? daily.can_in : daily.can_out);
-                $(U + ' a[data-f=start][data-type=' + type + ']').linkbutton(allowed ? 'enable' : 'disable');
+                // 頁面初次執行時 EasyUI parser 尚未初始化按鈕，不可直接呼叫 enable/disable 方法。
+                $(U + ' a[data-f=start][data-type=' + type + ']').linkbutton({disabled: !allowed});
             });
         }
         function voice(passed) {
@@ -230,9 +231,16 @@ window.PMFace = (function () {
             {field: 'ip', title: 'IP', width: 105, align: 'center'}
         ]]});
 
+        function optsError(message) {
+            var text = message + '，請刷新重試';
+            $(U + ' .pm-face-profile').text(text);
+            updateDaily(null);
+            $(U + ' .pm-face-daily').text(text);
+            PM.alert(text);
+        }
         function loadOpts() {
             $.getJSON(api, {act: 'opts'}, function (o) {
-                if (!o || !o.ok) return PM.alert(o && o.msg ? o.msg : '讀取人臉設置失敗');
+                if (!o || !o.ok) return optsError(o && o.msg ? o.msg : '讀取人臉設置失敗');
                 O = o;
                 updateDaily(o.daily);
                 var p = o.profile;
@@ -242,6 +250,9 @@ window.PMFace = (function () {
                     $(U + '_cfg [name=threshold]').val(o.config.threshold);
                     $(U + '_cfg [name=liveness]').val(String(o.config.liveness));
                 }
+            }).fail(function (xhr) {
+                if (xhr.status === 401) return PM.kick(xhr.responseJSON && xhr.responseJSON.msg);
+                optsError('讀取人臉設置失敗（HTTP ' + (xhr.status || '網絡錯誤') + '）');
             });
         }
 
